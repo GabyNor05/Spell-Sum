@@ -223,6 +223,39 @@ export const store = {
     if (l) Object.assign(l, patch);
     commit();
   },
+  removeLearner(id: string) {
+    data.learners = data.learners.filter((x) => x.id !== id);
+    data.sessions = data.sessions.filter((x) => x.learnerId !== id);
+    data.photos = data.photos.filter((x) => x.learnerId !== id);
+    for (const h of data.homework) h.learnerIds = h.learnerIds.filter((x) => x !== id);
+    data.homework = data.homework.filter((h) => h.learnerIds.length > 0);
+    for (const hid of Object.keys(data.progress)) delete data.progress[hid]?.[id];
+    commit();
+  },
+  updateFamily(id: string, patch: { name?: string; code?: string }): { error: string } | null {
+    const f = data.families.find((x) => x.id === id);
+    if (!f) return { error: 'Family not found' };
+    if (patch.name !== undefined) {
+      if (!patch.name.trim()) return { error: 'Type a family name' };
+      f.name = patch.name.trim();
+    }
+    if (patch.code !== undefined) {
+      const c = patch.code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (c.length < 4 || c.length > 12) return { error: 'Use 4 to 12 letters or numbers for the code' };
+      if (data.families.some((x) => x.id !== id && x.code === c)) return { error: 'That code is already used by another family' };
+      f.code = c;
+    }
+    commit();
+    return null;
+  },
+  /** Removes the family but keeps its children (they become unassigned). */
+  removeFamily(id: string) {
+    data.families = data.families.filter((x) => x.id !== id);
+    for (const l of data.learners) if (l.familyId === id) l.familyId = undefined;
+    data.consented = data.consented.filter((x) => x !== id);
+    if (data.deviceFamily === id) data.deviceFamily = null;
+    commit();
+  },
   setPref(id: string, key: string, value: string | number) {
     const l = data.learners.find((x) => x.id === id);
     if (l) l.prefs = { ...l.prefs, [key]: value };

@@ -5,7 +5,7 @@ import { BUDDIES, Buddy } from './components/art';
 import { NumberPad, type PadKey } from './components/NumberPad';
 import { STICKERS, stickersEarned } from '@wq/content';
 import { usePhotoURL, deletePhotoBlob } from './services/photos';
-import { store, today, uid, type BuddyId, type HwTask, type Learner, type PhotoMeta, type Session, type SpellStep, type TaskOpts, type Theme } from './services/store';
+import { store, today, uid, type BuddyId, type Family, type HwTask, type Learner, type PhotoMeta, type Session, type SpellStep, type TaskOpts, type Theme } from './services/store';
 import { QUEST_NAMES, progressText, taskLabel } from './Homework';
 
 function fmt(t: number) {
@@ -112,6 +112,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
   const [buddy, setBuddy] = useState<BuddyId>('kami');
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [sec, setSec] = useState<Sec>('homework');
+  const [editing, setEditing] = useState<string | null>(null);
   const [famName, setFamName] = useState('');
   const [famCode, setFamCode] = useState('');
   const [famId, setFamId] = useState(() => store.data.families[0]?.id ?? '');
@@ -153,31 +154,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
         <h2>Families</h2>
         <p className="small">Each family gets one permanent code that never changes, so devices keep working when we add syncing. Type it once on each of the family&#39;s devices, and those devices only show that family&#39;s children.</p>
         {d.families.map((f) => (
-          <div className="famrow" key={f.id}>
-            <b>{f.name}</b>
-            <span className="famcode">{f.code}</span>
-            <span className="small">{d.learners.filter((l) => l.familyId === f.id).map((l) => l.name).join(', ') || 'No children yet'}</span>
-            <button
-              className="btn sm lime"
-              onClick={async () => {
-                const t = store.exportFamily(f.id);
-                if (!t) return;
-                const base = (import.meta.env.VITE_MOBILE_URL ? new URL(import.meta.env.VITE_MOBILE_URL as string, location.href).href : `${location.origin}${location.pathname.replace(/[^/]*$/, '')}app/`).replace(/#.*$/, '');
-                const url = `${base}#join=${t}`;
-                try {
-                  if (navigator.share) await navigator.share({ title: 'Spell & Sum', text: `Join ${f.name} on Spell & Sum`, url });
-                  else {
-                    await navigator.clipboard.writeText(url);
-                    toast('Join link copied. Send it on WhatsApp.');
-                  }
-                } catch {
-                  /* cancelled */
-                }
-              }}
-            >
-              Send join link
-            </button>
-          </div>
+          <FamilyRow key={f.id} f={f} toast={toast} />
         ))}
         <div className="row start">
           <label className="field grow">
@@ -220,6 +197,9 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
                 <Buddy id={l.buddy} size={52} />
                 <div style={{ flex: 1 }}>
                   <b className="lname">{l.name}</b>
+                  <button className="btn plain sm" onClick={() => setEditing(editing === l.id ? null : l.id)}>
+                    {editing === l.id ? 'Close' : 'Edit'}
+                  </button>
                   <div className="small">
                     Grade {l.grade} · {l.stars} stars · {stickersEarned(l.stars)}/{STICKERS.length} stickers · {sessions.length} sessions
                   </div>
@@ -241,6 +221,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
                   </select>
                 </label>
               </div>
+              {editing === l.id && <LearnerEditor l={l} toast={toast} onDone={() => setEditing(null)} />}
               {!sessions.length && <p className="small">No sessions yet.</p>}
               {shown.map((s) => {
                 const m = summarise(s);
@@ -344,6 +325,137 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
         </p>
       </div>
       )}
+      </div>
+    </div>
+  );
+}
+
+function Confirm({ label, onYes }: { label: string; onYes: () => void }) {
+  const [ask, setAsk] = useState(false);
+  return ask ? (
+    <span className="confirm">
+      <button className="btn sm danger" onClick={onYes}>Yes, {label.toLowerCase()}</button>
+      <button className="btn plain sm" onClick={() => setAsk(false)}>Cancel</button>
+    </span>
+  ) : (
+    <button className="btn plain sm" onClick={() => setAsk(true)}>{label}</button>
+  );
+}
+
+function FamilyRow({ f, toast }: { f: Family; toast: (m: string) => void }) {
+  const d = store.data;
+  const [edit, setEdit] = useState(false);
+  const [name, setName] = useState(f.name);
+  const [code, setCode] = useState(f.code);
+  const kids = d.learners.filter((l) => l.familyId === f.id);
+  async function join() {
+    const t = store.exportFamily(f.id);
+    if (!t) return;
+    const base = (import.meta.env.VITE_MOBILE_URL ? new URL(import.meta.env.VITE_MOBILE_URL as string, location.href).href : `${location.origin}${location.pathname.replace(/[^/]*$/, '')}app/`).replace(/#.*$/, '');
+    const url = `${base}#join=${t}`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Spell & Sum', text: `Join ${f.name} on Spell & Sum`, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        toast('Join link copied. Send it on WhatsApp.');
+      }
+    } catch {
+      /* cancelled */
+    }
+  }
+  return (
+    <div className="panel inner">
+      <div className="famrow">
+        <b>{f.name}</b>
+        <span className="famcode">{f.code}</span>
+        <span className="small">{kids.map((l) => l.name).join(', ') || 'No children yet'}</span>
+      </div>
+      <div className="row start">
+        <button className="btn sm lime" onClick={join}>Send join link</button>
+        <button className="btn plain sm" onClick={() => setEdit(!edit)}>{edit ? 'Close' : 'Edit family'}</button>
+      </div>
+      {edit && (
+        <div className="editbox">
+          <label className="field">
+            Family name
+            <input value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label className="field">
+            Family code
+            <input value={code} maxLength={12} onChange={(e) => setCode(e.target.value.toUpperCase())} />
+          </label>
+          {code !== f.code && <p className="small warn">Changing the code means devices that already joined must use the new one or a new join link.</p>}
+          <div className="row start">
+            <button
+              className="btn sm"
+              onClick={() => {
+                const err = store.updateFamily(f.id, { name, ...(code !== f.code ? { code } : {}) });
+                if (err) return toast(err.error);
+                toast('Family saved');
+                setEdit(false);
+              }}
+            >
+              Save family
+            </button>
+            <Confirm label="Delete family" onYes={() => { store.removeFamily(f.id); toast('Family deleted. The children are kept.'); }} />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LearnerEditor({ l, toast, onDone }: { l: Learner; toast: (m: string) => void; onDone: () => void }) {
+  const d = store.data;
+  const [name, setName] = useState(l.name);
+  const [grade, setGrade] = useState(l.grade);
+  const [buddy, setBuddy] = useState<BuddyId>(l.buddy);
+  const [fam, setFam] = useState(l.familyId ?? '');
+  return (
+    <div className="editbox">
+      <div className="twocol">
+        <label className="field">
+          First name
+          <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          Grade
+          <select value={grade} onChange={(e) => setGrade(e.target.value)}>
+            {['R', '1', '2', '3', '4', '5', '6', '7'].map((g) => <option key={g}>{g}</option>)}
+            <option value="adult">Adult</option>
+          </select>
+        </label>
+        <label className="field">
+          Family
+          <select value={fam} onChange={(e) => setFam(e.target.value)}>
+            <option value="">No family</option>
+            {d.families.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="field">
+        Buddy
+        <div className="chips">
+          {(Object.keys(BUDDIES) as BuddyId[]).map((k) => (
+            <button key={k} className="chip buddychip" aria-pressed={k === buddy} onClick={() => setBuddy(k)}>
+              <Buddy id={k} size={28} /> {BUDDIES[k].name}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="row start">
+        <button
+          className="btn sm"
+          onClick={() => {
+            if (!name.trim()) return toast('Type a first name');
+            store.updateLearner(l.id, { name: name.trim(), grade, buddy, familyId: fam || undefined });
+            toast('Saved');
+            onDone();
+          }}
+        >
+          Save changes
+        </button>
+        <Confirm label="Remove child" onYes={() => { store.removeLearner(l.id); toast(`${l.name} removed`); }} />
       </div>
     </div>
   );

@@ -666,3 +666,8 @@ h1.hero { font-size: 24px; margin: 0; }
 .agreebox { align-items: flex-start; }
 .agreebox input { margin-top: 3px; }
 .agreebox:has(input:disabled) { opacity: 0.55; }
+.editbox { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; border: 2px dashed var(--line); background: var(--surface); }
+.confirm { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.btn.danger { background: var(--coral); color: #fff; }
+.warn { color: var(--coral); font-weight: 800; }
+.famrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
