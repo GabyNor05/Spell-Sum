@@ -530,3 +530,80 @@ h1.hero { font-size: 32px; }
 .proto[hidden] { display: none !important; }
 .meter { width: 100%; }
 .bigsticker { margin-bottom: 14px; padding-top: 6px; }
+
+/* ---- tutor dashboard (laptop / tablet / phone) ---- */
+.app.shell.wide { max-width: none; }
+.app.shell.wide > .top { padding-inline: max(20px, calc((100% - 1440px) / 2)); }
+.app.shell.wide > .content { padding-inline: max(20px, calc((100% - 1440px) / 2)); }
+.tutorscreen { width: 100%; }
+.tdash { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
+.tnav { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; position: sticky; top: -14px; z-index: 5; background: var(--bg); padding-top: 14px; margin-top: -14px; }
+.tnav button { flex: none; padding: 12px 18px; border-radius: 14px; font-weight: 800; background: var(--surface); box-shadow: 0 2px 0 var(--line); color: var(--ink); white-space: nowrap; }
+.tnav button.on { background: var(--navy); color: #fff; }
+.tnav .count, .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 6px; border-radius: 99px; background: var(--sun); color: var(--navy); font-size: 12px; }
+.tmain { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 900px) {
+  .tdash { grid-template-columns: 230px minmax(0, 1fr); gap: 24px; }
+  .tnav { flex-direction: column; overflow: visible; top: 0; margin: 0; padding: 0; position: sticky; align-self: start; background: transparent; }
+  .tnav button { text-align: left; padding: 14px 16px; font-size: 16px; }
+}
+.tgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.narrowpanel { max-width: 560px; }
+.panel h2 { margin: 0; display: flex; align-items: center; gap: 10px; }
+.stepno { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 16px; flex: none; }
+.stepno.sm { width: 26px; height: 26px; font-size: 13px; }
+.twocol { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.chip.big { padding: 12px 20px; font-size: 17px; min-height: 48px; }
+
+/* homework builder: steps left, summary + preview right */
+.hwgrid { display: grid; grid-template-columns: 1fr; gap: 14px; align-items: start; }
+@media (min-width: 1100px) { .hwgrid { grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; } .hwright { position: sticky; top: 0; } }
+.hwleft, .hwright { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.addgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; }
+.addstep { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 16px; background: var(--surface2); border: 2px solid var(--line); }
+.addstep h3 { margin: 0; }
+.addstep textarea, .addstep input, .addstep select { width: 100%; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--ink); min-height: 44px; }
+.steplist { margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.stepitem { list-style: none; padding: 12px; border-radius: 16px; background: var(--surface2); border: 2px solid var(--line); }
+.stepitem .lrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.stepopts { display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px 20px; align-items: flex-end; background: transparent; padding: 10px 0 0; margin: 8px 0 0; border-top: 2px dashed var(--line); }
+.stepopts .field { flex: 1 1 220px; }
+.sendbox .btn.big { min-height: 56px; font-size: 18px; }
+.phonecard { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 22px; border: 3px solid var(--sun-sh); background: var(--surface); }
+.pc-title { font-weight: 800; font-size: 18px; }
+.pc-note { color: var(--muted); font-weight: 700; }
+.pc-step { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 14px; background: var(--surface2); }
+.pc-step small { display: block; color: var(--muted); font-weight: 700; }
+.pc-start { background: var(--navy); color: #fff; padding: 8px 14px; border-radius: 10px; font-weight: 800; }
+.pc-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 4px; }
+.pc-tags i { font-style: normal; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: var(--sun); color: var(--navy); }
+
+/* progress */
+.progwrap { display: flex; flex-direction: column; gap: 14px; }
+.kidcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.kidcard { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 18px; background: var(--surface); box-shadow: 0 3px 0 var(--line); }
+.photogrid { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+
+/* ---- website: wide layout ---- */
+.s-wrap, .s-nav { max-width: 1320px; }
+.s-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); gap: clamp(24px, 5vw, 80px); align-items: center; padding-block: clamp(32px, 6vw, 88px); }
+@media (max-width: 860px) { .s-hero { grid-template-columns: 1fr; } }
+.s-hero .s-phone { width: 100%; max-width: 360px; justify-self: center; }
+.s-hero .s-lead { font-size: clamp(18px, 1.5vw, 21px); }
+.s-sechead { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.s-grid4, .s-grid3 { display: grid; gap: 18px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .s-grid4 { grid-template-columns: repeat(2, 1fr); } .s-grid3 { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .s-grid4 { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 639px) { .s-grid3 .s-card { padding: 20px; } }
+.s-grid4 .s-card, .s-grid3 .s-card { flex: none; }
+.s-card .grow { flex: 1; }
+.s-card .s-btn.block, .s-btn.block { width: 100%; margin-top: auto; text-decoration: none; box-sizing: border-box; }
+a.s-btn { text-decoration: none; }
+.s-splitcard { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: center; border: 3px solid var(--s-line); border-radius: 26px; padding: clamp(22px, 4vw, 44px); background: var(--s-alt); }
+@media (min-width: 900px) { .s-splitcard { grid-template-columns: minmax(0, 1fr) auto; gap: 48px; } }
+.s-splitcard > div:first-child { display: flex; flex-direction: column; gap: 10px; }
+.s-splitcard h2 { margin: 0; font-size: clamp(26px, 3.2vw, 40px); }
+.s-ctas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.s-sec > .s-btn { align-self: flex-start; }
+.s-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.s-band { padding-block: clamp(40px, 6vw, 80px); }

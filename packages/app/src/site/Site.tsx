@@ -11,6 +11,10 @@ function Logo() {
   );
 }
 
+// Set this to your real address; the Contact us buttons open an email to it.
+export const CONTACT_EMAIL = 'hello@spellandsum.example';
+const contactHref = (about: string) => `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(about)}`;
+
 export function SiteNav({ onGetApp, onLogin, onHome }: { onGetApp: () => void; onLogin: () => void; onHome?: () => void }) {
   return (
     <header className="s-nav">
@@ -22,6 +26,7 @@ export function SiteNav({ onGetApp, onLogin, onHome }: { onGetApp: () => void; o
         <a href="#site-tutors">Tutors</a>
         <a href="#site-contribute">Contributors</a>
         <a href="#site-pricing">Pricing</a>
+        <a href="#site-contact">Contact</a>
       </nav>
       <div className="s-actions">
         <button className="s-btn ghost" onClick={onLogin}>
@@ -74,20 +79,30 @@ export function Site({ onGetApp, onLogin }: { onGetApp: () => void; onLogin: () 
       </section>
 
       <section className="s-wrap s-sec">
-        <h2>One app, three ways in</h2>
-        <div className="s-cards">
-          {[
-            ['Family', 't-sun', 'Families & learners', 'Learn at home with or without a tutor. Kids pick a buddy and hear every word.', 'Get the app', onGetApp],
-            ['Tutor', 't-sky', 'Tutors', 'Set homework in a minute, then see what each child did while you weren’t there.', 'Log in', onLogin],
-            ['Contributor', 't-coral', 'Contributors', 'Teachers help write and check lessons in short batches on their phone.', 'Log in', onLogin],
-          ].map(([icon, cls, title, body, cta, fn]) => (
-            <div className={`s-card ${cls as string}`} key={title as string}>
-              <HeroIcon name={icon as string} size={56} />
-              <h3>{title as string}</h3>
-              <p>{body as string}</p>
-              <button className="s-link" onClick={fn as () => void}>
-                {cta as string} →
-              </button>
+        <div className="s-sechead">
+          <h2>One app, four ways in</h2>
+          <p className="s-lead">Pick the one that fits you. You can always switch later.</p>
+        </div>
+        <div className="s-grid4">
+          {([
+            ['Family', 't-sun', 'Families & learners', 'Learn at home with or without a tutor. Kids pick a buddy and hear every word.', 'Get the app', onGetApp, false],
+            ['Tutor', 't-sky', 'Tutors', 'Set homework in a minute, then see what each child did while you weren’t there.', 'Tutor log in', onLogin, false],
+            ['Contributor', 't-coral', 'Contributors', 'Teachers help write and check lessons in short batches on their phone.', 'Contributor log in', onLogin, false],
+            ['Company', 't-lime', 'Companies & schools', 'One account for a team of tutors, with shared lessons and reporting.', 'Contact us', contactHref('Spell & Sum for a company or school'), true],
+          ] as [string, string, string, string, string, (() => void) | string, boolean][]).map(([icon, cls, title, body, cta, act, link]) => (
+            <div className={`s-card ${cls}`} key={title}>
+              <HeroIcon name={icon} size={56} />
+              <h3>{title}</h3>
+              <p>{body}</p>
+              {link ? (
+                <a className="s-btn ghost block" href={act as string}>
+                  {cta}
+                </a>
+              ) : (
+                <button className="s-btn block" onClick={act as () => void}>
+                  {cta}
+                </button>
+              )}
             </div>
           ))}
         </div>
@@ -138,28 +153,64 @@ export function Site({ onGetApp, onLogin }: { onGetApp: () => void; onLogin: () 
       </section>
 
       <section className="s-wrap s-sec" id="site-contribute">
-        <h2>Built by teachers. Checked by teachers.</h2>
-        <p className="s-lead">Contributors write and review lessons in batches of about 10, around 5 minutes each. Points are paid out in June and December as a thank-you box or cash.</p>
-        <button className="s-btn" onClick={onLogin}>
-          Log in as a contributor
-        </button>
+        <div className="s-splitcard">
+          <div>
+            <p className="s-eyebrow">For teachers</p>
+            <h2>Built by teachers. Checked by teachers.</h2>
+            <p className="s-lead">Write and review lessons in batches of about 10, around 5 minutes each. Points are paid out in June and December as a thank-you box or cash.</p>
+          </div>
+          <div className="s-ctas">
+            <button className="s-btn big" onClick={onLogin}>
+              Contributor log in
+            </button>
+            <a className="s-btn ghost big" href={contactHref('I would like to contribute lessons')}>
+              Ask about contributing
+            </a>
+          </div>
+        </div>
       </section>
 
       <section className="s-wrap s-sec" id="site-pricing">
-        <h2>Priced for real tutors</h2>
-        <p className="s-fine">Prices to be confirmed.</p>
-        <div className="s-cards">
-          {[
-            ['Families', 'R39 / month', 'Or R349 a year · 7-day trial', 't-lime'],
-            ['Tutors', 'R10 / family', 'Per family, per month · pause any month', 't-sun'],
-            ['Companies', 'R199 / month', 'Up to 10 tutors · 20% off with 5 contributors', 't-sky'],
-          ].map(([w, a, s, c]) => (
+        <div className="s-sechead">
+          <h2>Priced for real tutors</h2>
+          <p className="s-fine">Prices to be confirmed.</p>
+        </div>
+        <div className="s-grid3">
+          {([
+            ['Families', 'R39 / month', 'Or R349 a year · 7-day free trial', 't-lime', 'Start free trial', onGetApp, false],
+            ['Tutors', 'R10 / family', 'Per family, per month · pause any month', 't-sun', 'Tutor log in', onLogin, false],
+            ['Companies', 'R199 / month', 'Up to 10 tutors · 20% off with 5 contributors', 't-sky', 'Contact us', contactHref('Spell & Sum company plan'), true],
+          ] as [string, string, string, string, string, (() => void) | string, boolean][]).map(([w, a, sub, c, cta, act, link]) => (
             <div className={`s-card ${c}`} key={w}>
               <p className="s-eyebrow">{w}</p>
               <div className="s-price">{a}</div>
-              <p>{s}</p>
+              <p className="grow">{sub}</p>
+              {link ? (
+                <a className="s-btn ghost block" href={act as string}>
+                  {cta}
+                </a>
+              ) : (
+                <button className="s-btn block" onClick={act as () => void}>
+                  {cta}
+                </button>
+              )}
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="s-wrap s-sec" id="site-contact">
+        <div className="s-splitcard">
+          <div>
+            <p className="s-eyebrow">Questions?</p>
+            <h2>Talk to us.</h2>
+            <p className="s-lead">Schools, companies and tutors with questions are welcome. We reply within a day or two.</p>
+          </div>
+          <div className="s-ctas">
+            <a className="s-btn big" href={contactHref('Hello Spell & Sum')}>
+              Contact us
+            </a>
+          </div>
         </div>
       </section>
 

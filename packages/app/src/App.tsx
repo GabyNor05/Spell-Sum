@@ -497,7 +497,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
     );
   } else if (screen === 'tutor') {
     body = (
-      <section className="screen narrow">
+      <section className="screen tutorscreen">
         <TutorDashboard
           toast={toast}
           onChangePin={() => {
@@ -561,7 +561,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
 
   return (
     <QuestContext.Provider value={api}>
-      <div className="app shell">
+      <div className={`app shell${entry === 'tutor' ? ' wide' : ''}`}>
         <header className="top">
           {screen === 'tutor' && entry === 'tutor' && onExit ? (
             <button className="btn plain sm" onClick={onExit}>

@@ -95,6 +95,15 @@ export function TutorPin({ onUnlock, toast }: { onUnlock: () => void; toast: (m:
   );
 }
 
+type Sec = 'homework' | 'progress' | 'photos' | 'children' | 'settings';
+const SECTIONS: [Sec, string][] = [
+  ['homework', 'Set homework'],
+  ['progress', 'Progress'],
+  ['photos', 'Book photos'],
+  ['children', 'Children and families'],
+  ['settings', 'Settings'],
+];
+
 export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => void; onChangePin: () => void }) {
   const d = store.data;
   const [name, setName] = useState('');
@@ -102,6 +111,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
   const [help, setHelp] = useState<HelpLanguage | 'off'>('ar');
   const [buddy, setBuddy] = useState<BuddyId>('kami');
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  const [sec, setSec] = useState<Sec>('homework');
   const [famName, setFamName] = useState('');
   const [famId, setFamId] = useState(() => store.data.families[0]?.id ?? '');
 
@@ -123,11 +133,21 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
   }
 
   return (
-    <>
-      <HomeworkBuilder toast={toast} />
-      <HomeworkProgress toast={toast} />
-      <PhotoGallery />
-
+    <div className="tdash">
+      <nav className="tnav" aria-label="Tutor sections">
+        {SECTIONS.map(([id, label]) => (
+          <button key={id} className={sec === id ? 'on' : ''} aria-current={sec === id ? 'page' : undefined} onClick={() => setSec(id)}>
+            {label}
+            {id === 'photos' && d.photos.length > 0 && <b className="count">{d.photos.length}</b>}
+          </button>
+        ))}
+      </nav>
+      <div className="tmain">
+      {sec === 'homework' && <HomeworkBuilder toast={toast} />}
+      {sec === 'progress' && <HomeworkProgress toast={toast} />}
+      {sec === 'photos' && <PhotoGallery />}
+      {sec === 'children' && (
+      <div className="tgrid">
       <div className="panel">
         <h2>Families</h2>
         <p className="small">Each family gets one code. Type it once on each of the family&#39;s devices, and those devices only show that family&#39;s children.</p>
@@ -234,7 +254,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
       </div>
 
       <div className="panel">
-        <h3>Add a learner</h3>
+        <h2>Add a learner</h2>
         <label className="field">
           First name
           <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} />
@@ -278,8 +298,11 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
         <button className="btn" onClick={add}>Add learner</button>
       </div>
 
-      <div className="panel">
-        <h3>Settings</h3>
+      </div>
+      )}
+      {sec === 'settings' && (
+      <div className="panel narrowpanel">
+        <h2>Settings</h2>
         <label className="field">
           Theme
           <select value={d.theme} onChange={(e) => store.setTheme(e.target.value as Theme)}>
@@ -293,7 +316,9 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
           Progress is saved on this device. Install Spell &amp; Sum on each iPad (Share → Add to Home Screen) and always open it from the icon.
         </p>
       </div>
-    </>
+      )}
+      </div>
+    </div>
   );
 }
 
@@ -348,105 +373,187 @@ function HomeworkBuilder({ toast }: { toast: (m: string) => void }) {
     setNote('');
   }
 
+  const names = d.learners.filter((l) => who.includes(l.id)).map((l) => l.name);
+  const move = (id: string, by: number) =>
+    setTasks((t) => {
+      const i = t.findIndex((x) => x.id === id);
+      const j = i + by;
+      if (i < 0 || j < 0 || j >= t.length) return t;
+      const c = [...t];
+      [c[i], c[j]] = [c[j]!, c[i]!];
+      return c;
+    });
+
   return (
-    <div className="panel hwbuilder">
-      <h2>Set homework</h2>
-      <div className="field">
-        For
-        <div className="chips">
-          {d.learners.map((l) => (
-            <button key={l.id} className="chip" aria-pressed={who.includes(l.id)} onClick={() => setWho((w) => (w.includes(l.id) ? w.filter((x) => x !== l.id) : [...w, l.id]))}>
-              {l.name}
-            </button>
-          ))}
-          {!d.learners.length && <span className="small">Add a learner first.</span>}
-        </div>
-      </div>
-      <label className="field">
-        Title
-        <input value={title} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-      <label className="field">
-        Note for the child (read aloud to them)
-        <input value={note} placeholder="e.g. Have a lovely holiday! A little every day." onChange={(e) => setNote(e.target.value)} />
-      </label>
-
-      <div className="addstep">
-        <h3>Spelling words</h3>
-        <p className="small">They look, say, cover and write each word in their book, check it, then type it.</p>
-        <textarea rows={2} value={words} placeholder="said, they, because, friend" onChange={(e) => setWords(e.target.value)} aria-label="Spelling words" />
-        <div className="row start">
-          <button className="btn sm" onClick={() => addSpelling(false)}>Add spelling</button>
-          <button className="btn sm plain" onClick={() => addSpelling(true)}>Add spelling + letter shapes</button>
-        </div>
-      </div>
-      <div className="addstep">
-        <h3>Letter and number shapes</h3>
-        <p className="small">The shapes draw themselves on the cat lines, then they copy them into their book.</p>
-        <div className="row start">
-          <input value={shape} placeholder="a b d, or 123, or friend" onChange={(e) => setShape(e.target.value)} aria-label="Letters, numbers or a word" />
-          <button
-            className="btn sm"
-            onClick={() => {
-              if (!shape.trim()) return toast('Type letters, numbers or a word');
-              setTasks((t) => [...t, { id: uid(), kind: 'form', text: shape.trim() }]);
-              setShape('');
-            }}
-          >
-            Add shapes
-          </button>
-        </div>
-      </div>
-      <div className="addstep">
-        <h3>An activity from the app</h3>
-        <div className="row start">
-          <select value={quest} onChange={(e) => setQuest(e.target.value)} aria-label="Activity">
-            {QUEST_OPTIONS.map(([id, q]) => (
-              <option key={id} value={id}>
-                {q.name}
-              </option>
+    <div className="hwgrid">
+      <div className="hwleft">
+        <div className="panel">
+          <h2>
+            <span className="stepno">1</span> Who is it for?
+          </h2>
+          <div className="chips">
+            {d.learners.map((l) => (
+              <button key={l.id} className="chip big" aria-pressed={who.includes(l.id)} onClick={() => setWho((w) => (w.includes(l.id) ? w.filter((x) => x !== l.id) : [...w, l.id]))}>
+                {l.name}
+              </button>
             ))}
-          </select>
-          <button className="btn sm" onClick={() => setTasks((t) => [...t, { id: uid(), kind: 'quest', quest }])}>
-            Add activity
-          </button>
+            {d.learners.length > 1 && (
+              <button className="chip big" onClick={() => setWho(who.length === d.learners.length ? [] : d.learners.map((l) => l.id))}>
+                {who.length === d.learners.length ? 'Clear' : 'Everyone'}
+              </button>
+            )}
+            {!d.learners.length && <span className="small">Add a child first (Children and families).</span>}
+          </div>
+          <div className="twocol">
+            <label className="field">
+              Title
+              <input value={title} onChange={(e) => setTitle(e.target.value)} />
+            </label>
+            <label className="field">
+              Note for the child (read aloud to them)
+              <input value={note} placeholder="e.g. Have a lovely holiday! A little every day." onChange={(e) => setNote(e.target.value)} />
+            </label>
+          </div>
         </div>
-      </div>
 
-      {tasks.length > 0 && (
-        <ol className="steplist">
-          {tasks.map((t) => (
-            <li key={t.id} className="stepitem">
-              <div className="lrow">
-                <span className="grow">{taskLabel(t)}</span>
-                <button className="btn plain sm" onClick={() => setTasks((x) => x.filter((y) => y.id !== t.id))}>
-                  Remove
+        <div className="panel">
+          <h2>
+            <span className="stepno">2</span> What should they do?
+          </h2>
+          <div className="addgrid">
+            <div className="addstep">
+              <h3>Spelling words</h3>
+              <p className="small">Look, say, cover and write, check, type it.</p>
+              <textarea rows={3} value={words} placeholder="said, they, because, friend" onChange={(e) => setWords(e.target.value)} aria-label="Spelling words" />
+              <div className="row start">
+                <button className="btn sm" onClick={() => addSpelling(false)}>Add spelling</button>
+                <button className="btn sm plain" onClick={() => addSpelling(true)}>+ letter shapes</button>
+              </div>
+            </div>
+            <div className="addstep">
+              <h3>Letter and number shapes</h3>
+              <p className="small">Drawn on the cat lines, then copied into their book.</p>
+              <input value={shape} placeholder="a b d, or 123, or friend" onChange={(e) => setShape(e.target.value)} aria-label="Letters, numbers or a word" />
+              <div className="row start">
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    if (!shape.trim()) return toast('Type letters, numbers or a word');
+                    setTasks((t) => [...t, { id: uid(), kind: 'form', text: shape.trim() }]);
+                    setShape('');
+                  }}
+                >
+                  Add shapes
                 </button>
               </div>
-              <StepOptions task={t} who={who} onChange={(opts) => setTasks((x) => x.map((y) => (y.id === t.id ? { ...y, opts } : y)))} />
-            </li>
-          ))}
-        </ol>
-      )}
-      <div className="row start">
-        <label className="field">
-          Starts
-          <input type="date" value={start} onChange={(e) => setStart(e.target.value || today())} />
-        </label>
-        <label className="field">
-          Repeat
-          <select value={days} onChange={(e) => setDays(+e.target.value)}>
-            <option value={1}>Just once</option>
-            <option value={3}>Every day for 3 days</option>
-            <option value={5}>Every day for 5 days</option>
-            <option value={7}>Every day for a week</option>
-            <option value={14}>Every day for 2 weeks</option>
-          </select>
-        </label>
+            </div>
+            <div className="addstep">
+              <h3>An activity from the app</h3>
+              <p className="small">Magic E, sounds, sentences, clocks and more.</p>
+              <select value={quest} onChange={(e) => setQuest(e.target.value)} aria-label="Activity">
+                {QUEST_OPTIONS.map(([id, q]) => (
+                  <option key={id} value={id}>
+                    {q.name}
+                  </option>
+                ))}
+              </select>
+              <div className="row start">
+                <button className="btn sm" onClick={() => setTasks((t) => [...t, { id: uid(), kind: 'quest', quest }])}>
+                  Add activity
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="panel">
+          <h2>
+            <span className="stepno">3</span> Their steps {tasks.length > 0 && <span className="count">{tasks.length}</span>}
+          </h2>
+          {tasks.length === 0 ? (
+            <p className="small">Nothing yet. Add spelling, shapes or an activity above and it appears here, where you can set it up for each child.</p>
+          ) : (
+            <ol className="steplist">
+              {tasks.map((t, i) => (
+                <li key={t.id} className="stepitem">
+                  <div className="lrow">
+                    <span className="stepno sm">{i + 1}</span>
+                    <b className="grow">{taskLabel(t)}</b>
+                    <button className="btn plain sm" onClick={() => move(t.id, -1)} disabled={i === 0} aria-label="Move up">
+                      ↑
+                    </button>
+                    <button className="btn plain sm" onClick={() => move(t.id, 1)} disabled={i === tasks.length - 1} aria-label="Move down">
+                      ↓
+                    </button>
+                    <button className="btn plain sm" onClick={() => setTasks((x) => x.filter((y) => y.id !== t.id))}>
+                      Remove
+                    </button>
+                  </div>
+                  <StepOptions task={t} who={who} onChange={(opts) => setTasks((x) => x.map((y) => (y.id === t.id ? { ...y, opts } : y)))} />
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
       </div>
-      <button className="btn lime" onClick={save}>
-        Send homework
-      </button>
+
+      <aside className="hwright">
+        <div className="panel sendbox">
+          <h2>
+            <span className="stepno">4</span> Send it
+          </h2>
+          <div className="twocol">
+            <label className="field">
+              Starts
+              <input type="date" value={start} onChange={(e) => setStart(e.target.value || today())} />
+            </label>
+            <label className="field">
+              Repeat
+              <select value={days} onChange={(e) => setDays(+e.target.value)}>
+                <option value={1}>Just once</option>
+                <option value={3}>Every day for 3 days</option>
+                <option value={5}>Every day for 5 days</option>
+                <option value={7}>Every day for a week</option>
+                <option value={14}>Every day for 2 weeks</option>
+              </select>
+            </label>
+          </div>
+          <p className="small">
+            For: <b>{names.length ? names.join(', ') : 'nobody yet'}</b> · {tasks.length} step{tasks.length === 1 ? '' : 's'}
+            {days > 1 ? ` · ${days} days` : ''}
+          </p>
+          <button className="btn lime big" onClick={save} disabled={!who.length || !tasks.length}>
+            Send homework
+          </button>
+        </div>
+        <div className="panel previewbox">
+          <h3>What they will see</h3>
+          <div className="phonecard">
+            <div className="pc-title">{title || 'Homework'}</div>
+            {note && <div className="pc-note">{note}</div>}
+            {tasks.length === 0 && <div className="small">Your steps show up here.</div>}
+            {tasks.map((t, i) => {
+              const o = t.opts ?? {};
+              const book = t.kind !== 'quest' || ['sentence', 'magic', 'sounds', 'letters'].includes(t.quest ?? '');
+              const photo = !book ? 'off' : (o.photo ?? (t.kind === 'spell' ? 'end' : 'each'));
+              return (
+                <div className="pc-step" key={t.id}>
+                  <div>
+                    <small>Step {i + 1}</small>
+                    <b>{taskLabel(t)}</b>
+                    <span className="pc-tags">
+                      {photo !== 'off' && <i>Photo{photo === 'end' ? ' at end' : ''}</i>}
+                      {o.read === false && <i>No read-aloud</i>}
+                      {o.forIds && <i>{o.forIds.length} child{o.forIds.length > 1 ? 'ren' : ''}</i>}
+                    </span>
+                  </div>
+                  <span className="pc-start">Start</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -455,7 +562,6 @@ function HomeworkProgress({ toast }: { toast: (m: string) => void }) {
   const d = store.data;
   const t0 = today();
   const list = [...d.homework].sort((a, b) => (a.day < b.day ? 1 : -1));
-  if (!list.length) return null;
   async function copy(l: Learner) {
     try {
       await navigator.clipboard.writeText(progressText(l));
@@ -465,8 +571,29 @@ function HomeworkProgress({ toast }: { toast: (m: string) => void }) {
     }
   }
   return (
+    <div className="progwrap">
+    <div className="kidcards">
+      {d.learners.map((l) => {
+        const open = store.homeworkFor(l.id).reduce((n, h) => n + store.tasksFor(h, l.id).filter((t) => !store.progressOf(h.id, l.id).tasks[t.id]?.done).length, 0);
+        return (
+          <div className="kidcard" key={l.id}>
+            <Buddy id={l.buddy} size={48} />
+            <div>
+              <b>{l.name}</b>
+              <div className="small">
+                {l.stars} stars · {stickersEarned(l.stars)} stickers
+              </div>
+              <div className="small">
+                {open} step{open === 1 ? '' : 's'} to do · {store.photosFor(l.id).length} photos
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
     <div className="panel">
       <h2>Homework progress</h2>
+      {!list.length && <p className="small">No homework set yet. When you send some, you will see here who has opened it and what is done.</p>}
       {list.slice(0, 8).map((h) => (
         <div className="panel inner" key={h.id}>
           <div className="lrow">
@@ -514,6 +641,7 @@ function HomeworkProgress({ toast }: { toast: (m: string) => void }) {
           })}
         </div>
       ))}
+    </div>
     </div>
   );
 }
