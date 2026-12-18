@@ -6,6 +6,7 @@ import { NumberPad, type PadKey } from './components/NumberPad';
 import { STICKERS, stickersEarned } from '@wq/content';
 import { usePhotoURL, deletePhotoBlob } from './services/photos';
 import { store, today, uid, type BuddyId, type Family, type HwTask, type Learner, type PhotoMeta, type Session, type SpellStep, type TaskOpts, type Theme } from './services/store';
+import { useSyncStatus } from './services/sync';
 import { QUEST_NAMES, progressText, taskLabel } from './Homework';
 
 function fmt(t: number) {
@@ -311,6 +312,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
       {sec === 'settings' && (
       <div className="panel narrowpanel">
         <h2>Settings</h2>
+        <SyncLine />
         <label className="field">
           Theme
           <select value={d.theme} onChange={(e) => store.setTheme(e.target.value as Theme)}>
@@ -327,6 +329,15 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
       )}
       </div>
     </div>
+  );
+}
+
+function SyncLine() {
+  const st = useSyncStatus();
+  return (
+    <p className={st.state === 'error' ? 'small warn' : 'small'} role="status">
+      Cloud sync: <b>{st.state === 'ok' ? 'working' : st.state === 'error' ? 'problem' : 'starting'}</b> · {st.msg}
+    </p>
   );
 }
 
@@ -902,7 +913,7 @@ function PhotoGallery() {
 }
 
 function Thumb({ p, onOpen }: { p: PhotoMeta; onOpen: () => void }) {
-  const url = usePhotoURL(p.id);
+  const url = usePhotoURL(p.id, p.path);
   const l = store.learner(p.learnerId);
   return (
     <button className="thumb" onClick={onOpen} aria-label={`${l?.name}: ${p.label}`}>
@@ -916,7 +927,7 @@ function Thumb({ p, onOpen }: { p: PhotoMeta; onOpen: () => void }) {
 }
 
 function PhotoViewer({ p, onClose }: { p: PhotoMeta; onClose: () => void }) {
-  const url = usePhotoURL(p.id);
+  const url = usePhotoURL(p.id, p.path);
   const l = store.learner(p.learnerId);
   const [note, setNote] = useState(p.note ?? '');
   return (

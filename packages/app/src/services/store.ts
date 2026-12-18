@@ -105,6 +105,8 @@ export interface PhotoMeta {
   /** Tutor's verdict: looks good, or please do it again. */
   review?: 'good' | 'again';
   note?: string;
+  /** Set once the picture is in Firebase Storage. */
+  path?: string;
 }
 
 export interface Session {
@@ -136,6 +138,8 @@ interface Data {
   /** Families whose parent agreed to the consent screen on this device. */
   consented: string[];
   photos: PhotoMeta[];
+  /** Family ids this device joined from the tutor's device (its homework comes from the cloud). */
+  joined: string[];
 }
 
 const KEY = 'wq_pwa_v1';
@@ -152,6 +156,7 @@ const EMPTY: Data = {
   contribDone: [],
   consented: [],
   photos: [],
+  joined: [],
 };
 
 /** Local calendar date as yyyy-mm-dd (never UTC). */
@@ -188,6 +193,11 @@ function commit() {
     saveFailed = true;
   }
   listeners.forEach((l) => l());
+}
+
+export function subscribeStore(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
 }
 
 export function useStoreVersion(): number {
@@ -349,7 +359,10 @@ export const store = {
       const o = JSON.parse(decodeURIComponent(escape(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))));
       if (o?.v !== 1 || !o.family?.id) return undefined;
       const f: Family = o.family;
-      if (!data.families.some((x) => x.id === f.id)) data.families.push(f);
+      if (!data.families.some((x) => x.id === f.id)) {
+        data.families.push(f);
+        if (!data.joined.includes(f.id)) data.joined.push(f.id);
+      }
       for (const l of o.learners as Learner[]) {
         const old = data.learners.find((x) => x.id === l.id);
         if (old) Object.assign(old, { ...l, stars: old.stars, prefs: old.prefs });
@@ -361,6 +374,82 @@ export const store = {
       return f;
     } catch {
       return undefined;
+    }
+  },
+  // ---- cloud sync (see services/sync.ts) ----
+  /** Takes the tutor's family document (family, children, homework) onto this device. */
+  applyFamilyDoc(d: { family: Family; learners: Learner[]; homework: Homework[] }, join: boolean): Family {
+    const f = d.family;
+    const have = data.families.find((x) => x.id === f.id);
+    if (have) Object.assign(have, f);
+    else data.families.push({ ...f });
+    if (join && !have && !data.joined.includes(f.id)) data.joined.push(f.id);
+    const ids = new Set(d.learners.map((l) => l.id));
+    data.learners = data.learners.filter((l) => l.familyId !== f.id || ids.has(l.id));
+    for (const l of d.learners) {
+      const old = data.learners.find((x) => x.id === l.id);
+      if (old) Object.assign(old, { ...l, stars: old.stars, prefs: old.prefs });
+      else data.learners.push({ ...l, stars: 0, prefs: {} });
+    }
+    const hwIds = new Set(d.homework.map((h) => h.id));
+    data.homework = data.homework.filter((h) => !h.learnerIds.every((i) => ids.has(i)) || hwIds.has(h.id));
+    for (const h of d.homework) {
+      const i = data.homework.findIndex((x) => x.id === h.id);
+      if (i >= 0) data.homework[i] = h;
+      else data.homework.push(h);
+    }
+    if (join) data.deviceFamily = f.id;
+    commit();
+    return f;
+  },
+  /** Merges one child's progress from the cloud: stars take the higher, sessions and progress are combined. */
+  applyKidDoc(learnerId: string, k: { stars?: number; prefs?: Record<string, string | number>; sessions?: Session[]; progress?: Record<string, HwProgress> }) {
+    const l = data.learners.find((x) => x.id === learnerId);
+    if (!l) return;
+    l.stars = Math.max(l.stars, k.stars ?? 0);
+    if (k.prefs) l.prefs = { ...k.prefs };
+    for (const rs of k.sessions ?? []) {
+      const i = data.sessions.findIndex((x) => x.id === rs.id);
+      if (i < 0) data.sessions.push(rs);
+      else if (rs.attempts.length + rs.book.length > data.sessions[i]!.attempts.length + data.sessions[i]!.book.length) data.sessions[i] = rs;
+    }
+    for (const [hid, rp] of Object.entries(k.progress ?? {})) {
+      const mine = ((data.progress[hid] ??= {})[learnerId] ??= { tasks: {} });
+      mine.seen = Math.max(mine.seen ?? 0, rp.seen ?? 0) || undefined;
+      for (const [tid, rt] of Object.entries(rp.tasks ?? {})) {
+        const lt = mine.tasks[tid];
+        if (!lt) mine.tasks[tid] = rt;
+        else {
+          lt.done = Math.max(lt.done ?? 0, rt.done ?? 0) || undefined;
+          if ((rt.results?.length ?? 0) > (lt.results?.length ?? 0)) lt.results = rt.results;
+        }
+      }
+    }
+    commit();
+  },
+  applyPhotoDocs(list: PhotoMeta[]) {
+    let changed = false;
+    for (const r of list) {
+      const m = data.photos.find((x) => x.id === r.id);
+      if (!m) {
+        data.photos.push(r);
+        changed = true;
+      } else {
+        for (const key of ['review', 'note', 'path'] as const) {
+          if (r[key] !== undefined && m[key] !== r[key]) {
+            (m as unknown as Record<string, unknown>)[key] = r[key];
+            changed = true;
+          }
+        }
+      }
+    }
+    if (changed) commit();
+  },
+  markUploaded(photoId: string, path: string) {
+    const m = data.photos.find((x) => x.id === photoId);
+    if (m) {
+      m.path = path;
+      commit();
     }
   },
   linkDevice(code: string): Family | undefined {

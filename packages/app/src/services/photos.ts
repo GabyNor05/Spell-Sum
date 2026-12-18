@@ -63,17 +63,22 @@ export async function shrinkPhoto(file: Blob, max = 1280, quality = 0.72): Promi
 }
 
 /** An object URL for a saved photo (or '' while loading / if missing). */
-export function usePhotoURL(id: string | undefined): string {
+export function usePhotoURL(id: string | undefined, path?: string): string {
   const [url, setUrl] = useState('');
   useEffect(() => {
     let made = '';
     let live = true;
     if (!id) return;
     getPhotoBlob(id)
-      .then((b) => {
+      .then(async (b) => {
         if (b && live) {
           made = URL.createObjectURL(b);
           setUrl(made);
+        } else if (!b && path && live) {
+          // Not on this device: fetch it from Firebase Storage.
+          const [{ ref, getDownloadURL }, { storage }] = await Promise.all([import('firebase/storage'), import('./firebase')]);
+          const u = await getDownloadURL(ref(await storage(), path));
+          if (live) setUrl(u);
         }
       })
       .catch(() => {});
@@ -81,6 +86,6 @@ export function usePhotoURL(id: string | undefined): string {
       live = false;
       if (made) URL.revokeObjectURL(made);
     };
-  }, [id]);
+  }, [id, path]);
   return url;
 }

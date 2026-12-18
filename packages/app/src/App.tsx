@@ -5,6 +5,7 @@ import { Buddy, HeroIcon, Icon, StarIcon, UiIcon } from './components/art';
 import { pick } from './services/random';
 import { plainText, speak as speakRaw, stopSpeaking, unlockSpeech } from './services/speech';
 import { requestPersistentStorage, saveFailed, store, useStoreVersion, type Learner } from './services/store';
+import { joinByCode, startSync } from './services/sync';
 import { Clock } from './quests/Clock';
 import { MatchIt } from './quests/MatchIt';
 import { SightWords } from './quests/SightWords';
@@ -107,6 +108,10 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
       toast(`Joined the ${f.name}`);
     } else toast("That link didn't work. Ask your tutor to send it again.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    startSync();
   }, []);
 
   useEffect(() => {
@@ -302,11 +307,11 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
         </button>
         <form
           className="codeform"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
-            const f = store.linkDevice(code);
-            if (!f) return toast("That code didn't work. Check it with your tutor.");
-            go(data.consented.includes(f.id) ? 'who' : 'consent');
+            const f = await joinByCode(code);
+            if (!f) return toast("That code didn't work. Check it with your tutor, and that you are online.");
+            go(store.data.consented.includes(f.id) ? 'who' : 'consent');
           }}
         >
           <label className="sr-only" htmlFor="famcode">
