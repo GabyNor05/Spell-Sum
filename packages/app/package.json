@@ -1,0 +1,17 @@
+{
+  "name": "@wq/app",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource/andika": "^5.3.1",
+    "@wq/content": "workspace:*",
+    "@wq/core": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0"
+  }
+}

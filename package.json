@@ -1,0 +1,12 @@
+{
+  "name": "spell-and-sum",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter mobile dev",
+    "dev:web": "pnpm --filter web dev",
+    "build": "pnpm --filter mobile build && VITE_MOBILE_URL=./app/ pnpm --filter web build && node scripts/assemble.mjs",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck"
+  }
+}
