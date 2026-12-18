@@ -94,7 +94,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
 
   const learner = store.learner(learnerId);
   const session = store.session(sessionId);
-  const help = learner && learner.help !== 'off' ? learner.help : null;
+  const help = learner && learner.help !== 'off' && learner.prefs.translations !== 0 ? learner.help : null;
 
   useEffect(() => {
     requestPersistentStorage();
@@ -402,18 +402,12 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
     body = (
       <section className="screen">
         <div className="hello">
-          <Buddy id={learner.buddy} size={72} />
-          <div>
-            <h1>Hi {learner.name}!</h1>
-            <p>{session.mode === 'independent' ? 'Working on your own. Your tutor will see what you did.' : 'Working with your tutor today.'}</p>
-            <div className="ar ar-help" lang="ar">
-              اختر مهمة
-            </div>
-          </div>
+          <h1>Hi {learner.name}!</h1>
+          <span className="modechip">{session.mode === 'independent' ? 'On my own' : 'With my tutor'}</span>
         </div>
         {todoCount > 0 && (
           <button className="todobanner" onClick={() => go('homework')}>
-            <UiIcon name="Book" size={34} />
+            <UiIcon name="Book" size={26} />
             <span className="grow">
               <b>{todoCount} homework step{todoCount > 1 ? 's' : ''} to do</b>
               <small>Tap to see them</small>
@@ -438,7 +432,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
                     <Icon name="check" size={18} />
                   </span>
                 )}
-                <HeroIcon name={q.icon} size={64} />
+                <HeroIcon name={q.icon} size={44} />
                 <span>
                   <h2>{q.name}</h2>
                   <div className="ar ar-help" lang="ar">
@@ -577,16 +571,28 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
               </button>
             )
           )}
-          <div className="brand">{title}</div>
+          {quest || screen === 'hwtask' || inTutor ? (
+            <div className="brand">{title}</div>
+          ) : (
+            <div className="brand logo" aria-label="Spell and Sum">
+              <span className="amp">&amp;</span>
+            </div>
+          )}
           {learner && !inTutor && (
             <>
-              <button className="me" onClick={finish} aria-label={`${learner.name}: finish and switch learner`}>
-                <Buddy id={learner.buddy} className="b" />
-                <span className="mename">{learner.name}</span>
+              <button className="bell" onClick={() => go('homework')} aria-label={todoCount ? `${todoCount} homework steps` : 'Homework'}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z" />
+                  <path d="M10 20a2 2 0 0 0 4 0" />
+                </svg>
+                {todoCount > 0 && <b className="dot">{todoCount}</b>}
               </button>
               <div className="pill" key={starPop} data-pop={starPop > 0}>
                 <StarIcon /> {learner.stars}
               </div>
+              <button className="me" onClick={() => go('me')} aria-label={`${learner.name}: my page`}>
+                <Buddy id={learner.buddy} className="b" />
+              </button>
             </>
           )}
         </header>
@@ -638,8 +644,8 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
 
       {modal?.kind === 'mode' && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setModal(null)}>
-          <div className="sheet light" role="dialog" aria-label="Who is with you?">
-            <Buddy id={modal.learner.buddy} size={84} />
+          <div className="sheet light compact" role="dialog" aria-label="Who is with you?">
+            <Buddy id={modal.learner.buddy} size={56} />
             <h3>Hi {modal.learner.name}!</h3>
             <p className="small">Who is with you right now?</p>
             <div className="row">

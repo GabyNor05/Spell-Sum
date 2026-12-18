@@ -96,15 +96,28 @@ export function MeTab({
   const photos = store.photosFor(learner.id);
   const again = photos.filter((p) => p.review === 'again').length;
   const good = photos.filter((p) => p.review === 'good').length;
+  const trans = learner.prefs.translations !== 0;
+  const notify = learner.prefs.notify === 1;
+  const canNotify = typeof Notification !== 'undefined';
+  async function toggleNotify() {
+    if (notify) return store.setPref(learner.id, 'notify', 0);
+    if (canNotify && Notification.permission === 'default') {
+      try {
+        await Notification.requestPermission();
+      } catch {
+        /* ignore */
+      }
+    }
+    store.setPref(learner.id, 'notify', 1);
+  }
   return (
     <section className="screen narrow">
-      <div className="mecard card">
-        <Buddy id={learner.buddy} size={96} />
+      <div className="mecard">
+        <Buddy id={learner.buddy} size={56} />
         <div>
           <h1>{learner.name}</h1>
-          <div className="small">Grade {learner.grade}</div>
           <div className="small">
-            <StarIcon /> {learner.stars} stars · {stickersEarned(learner.stars)} stickers
+            Grade {learner.grade} · <StarIcon /> {learner.stars} · {stickersEarned(learner.stars)} stickers
           </div>
         </div>
       </div>
@@ -117,17 +130,34 @@ export function MeTab({
         </div>
       )}
       {good > 0 && <p className="small">Your tutor liked {good} of your photos. 🌟</p>}
-      <button className="btn plain" aria-pressed={autoRead} onClick={onToggleRead}>
-        <UiIcon name="Hear it" size={24} /> Read to me: {autoRead ? 'on' : 'off'}
-      </button>
+      <h2 className="prefhead">Settings</h2>
+      <div className="prefs">
+        <Pref label="Read to me" hint="Reads every instruction aloud" on={autoRead} onToggle={onToggleRead} />
+        {learner.help !== 'off' && (
+          <Pref label="Show translations" hint={learner.help === 'ar' ? 'Arabic help under the words' : 'Afrikaans help under the words'} on={trans} onToggle={() => store.setPref(learner.id, 'translations', trans ? 0 : 1)} />
+        )}
+        <Pref label="Homework reminders" hint={canNotify ? 'Tell me when there is new homework' : 'Not available on this device'} on={notify && canNotify} onToggle={toggleNotify} disabled={!canNotify} />
+      </div>
       {hasHomework && (
-        <button className="btn plain" onClick={onSend}>
-          <UiIcon name="Send" size={24} /> Send progress to my tutor
+        <button className="btn plain sm" onClick={onSend}>
+          <UiIcon name="Send" size={22} /> Send progress to my tutor
         </button>
       )}
       <button className="btn" onClick={onSwitch}>
         Finish / who's next?
       </button>
     </section>
+  );
+}
+
+function Pref({ label, hint, on, onToggle, disabled }: { label: string; hint: string; on: boolean; onToggle: () => void; disabled?: boolean }) {
+  return (
+    <button className="prefrow" role="switch" aria-checked={on} disabled={disabled} onClick={onToggle}>
+      <span className="grow">
+        <b>{label}</b>
+        <small>{hint}</small>
+      </span>
+      <span className="switch" aria-hidden="true" />
+    </button>
   );
 }
