@@ -275,8 +275,8 @@ export function GetApp({ onOpen, onBack, onLogin }: { onOpen: () => void; onBack
 
 export function Login({ onTutor, onContributor, onBack }: { onTutor: () => void; onContributor: () => void; onBack: () => void }) {
   const [role, setRole] = useState<'tutor' | 'contributor' | 'company'>('tutor');
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
+  const [email, setEmail] = useState('gabynorris616@gmail.com');
+  const [pw, setPw] = useState('12345');
   const [err, setErr] = useState('');
   return (
     <div className="site">
