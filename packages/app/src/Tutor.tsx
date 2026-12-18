@@ -113,6 +113,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const [sec, setSec] = useState<Sec>('homework');
   const [famName, setFamName] = useState('');
+  const [famCode, setFamCode] = useState('');
   const [famId, setFamId] = useState(() => store.data.families[0]?.id ?? '');
 
   function add() {
@@ -150,7 +151,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
       <div className="tgrid">
       <div className="panel">
         <h2>Families</h2>
-        <p className="small">Each family gets one code. Type it once on each of the family&#39;s devices, and those devices only show that family&#39;s children.</p>
+        <p className="small">Each family gets one permanent code that never changes, so devices keep working when we add syncing. Type it once on each of the family&#39;s devices, and those devices only show that family&#39;s children.</p>
         {d.families.map((f) => (
           <div className="famrow" key={f.id}>
             <b>{f.name}</b>
@@ -163,14 +164,20 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
             New family name
             <input value={famName} placeholder="e.g. Daniels family" onChange={(e) => setFamName(e.target.value)} />
           </label>
+          <label className="field">
+            Code (optional)
+            <input value={famCode} maxLength={12} placeholder="Keep the one they have" onChange={(e) => setFamCode(e.target.value.toUpperCase())} />
+          </label>
           <button
             className="btn sm"
             onClick={() => {
               const n = famName.trim();
               if (!n) return toast('Type a family name');
-              const f = store.addFamily(n);
+              const f = store.addFamily(n, famCode);
+              if ('error' in f) return toast(f.error);
               setFamId(f.id);
               setFamName('');
+              setFamCode('');
               toast(`${n}: code ${f.code}`);
             }}
           >

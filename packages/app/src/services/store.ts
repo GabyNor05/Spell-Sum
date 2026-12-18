@@ -285,8 +285,16 @@ export const store = {
     data.theme = theme;
     commit();
   },
-  addFamily(name: string): Family {
-    const f: Family = { id: uid(), name, code: makeCode() };
+  // A family's code is its permanent key: it is never regenerated, and it will be the Firestore document id,
+  // so devices that already typed it keep working. Pass `code` to reuse one you already gave a family.
+  addFamily(name: string, code?: string): Family | { error: string } {
+    let c = makeCode();
+    if (code && code.trim()) {
+      c = code.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (c.length < 4 || c.length > 12) return { error: 'Use 4 to 12 letters or numbers for the code' };
+      if (data.families.some((x) => x.code === c)) return { error: 'That code is already used by another family' };
+    }
+    const f: Family = { id: uid(), name, code: c };
     data.families.push(f);
     commit();
     return f;

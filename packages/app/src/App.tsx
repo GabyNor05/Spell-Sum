@@ -299,7 +299,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
           <label className="sr-only" htmlFor="famcode">
             Family code
           </label>
-          <input id="famcode" className="codein" value={code} maxLength={6} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="6 letters" />
+          <input id="famcode" className="codein" value={code} maxLength={12} autoCapitalize="characters" autoComplete="off" spellCheck={false} onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} placeholder="Your code" />
           <button className="btn lime big" type="submit">
             Join
           </button>
@@ -329,14 +329,14 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
     body = (
       <section className="screen narrow">
         <h1 className="hero">Before the kids start</h1>
-        <p className="lead">For parents. Your tutor added the {famName}. Here's what Spell &amp; Sum keeps, and why.</p>
+        <p className="lead">For parents and guardians. Your tutor added the {famName}. Here is what Spell &amp; Sum keeps, in plain words.</p>
         <div className="consent">
           {[
-            ['What we keep', "First names, grades, answers, time spent and book tasks ticked off. We never record your child's voice.", 'sea'],
+            ['What we keep', "First names, grades, answers, time spent and photos of book work. We never record your child's voice.", 'sea'],
             ['Who can see it', 'You and your tutor (and their company, if they work for one). Other families never can.', 'sky'],
             ["What it's for", 'Choosing the next lesson and showing your tutor what was practised at home.', 'lime'],
             ['What we never do', "No ads. We don't sell data, make public profiles or message your kids.", 'coral'],
-            ['Your choices', "Download or delete your family's data, or leave, at any time.", 'sun'],
+            ['Your choices', "Download or delete your family's data, or leave, at any time. You can change your mind about photos in the tutor settings.", 'sun'],
           ].map(([t, d, c]) => (
             <div className={`csec c-${c}`} key={t}>
               <b>{t}</b>
@@ -344,9 +344,11 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </div>
           ))}
         </div>
+        <p className="small">Questions? Ask your tutor. Your information is looked after under South Africa&#39;s POPIA law.</p>
         <ConsentAgree
-          onAgree={() => {
+          onAgree={(photos) => {
             store.consent(fid);
+            if (!photos) store.data.learners.filter((l) => l.familyId === fid).forEach((l) => store.updateLearner(l.id, { photoProof: false }));
             go('who');
           }}
         />
@@ -738,15 +740,35 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
   );
 }
 
-function ConsentAgree({ onAgree }: { onAgree: () => void }) {
+function ConsentAgree({ onAgree }: { onAgree: (photos: boolean) => void }) {
   const [ok, setOk] = useState(false);
+  const [photos, setPhotos] = useState(true);
+  const [sum] = useState(() => {
+    const x = 12 + Math.floor(Math.random() * 8);
+    const y = 6 + Math.floor(Math.random() * 4);
+    return { x, y, ans: x * y };
+  });
+  const [typed, setTyped] = useState('');
+  const gate = typed.trim() === String(sum.ans);
   return (
     <div className="agree">
+      <div className="gate">
+        <b>Grown-up check</b>
+        <span>
+          Please type the answer so we know a grown-up is here: {sum.x} × {sum.y} =
+        </span>
+        <input inputMode="numeric" value={typed} onChange={(e) => setTyped(e.target.value.replace(/\D/g, ''))} aria-label={`${sum.x} times ${sum.y}`} />
+        {gate && <small className="gateok">Thank you</small>}
+      </div>
       <label className="agreebox">
-        <input type="checkbox" checked={ok} onChange={(e) => setOk(e.target.checked)} />
-        I&#39;m the parent or guardian of these children and I agree.
+        <input type="checkbox" checked={ok} disabled={!gate} onChange={(e) => setOk(e.target.checked)} />
+        <span>I&#39;m the parent or guardian. I agree that Spell &amp; Sum keeps my children&#39;s first names, grades, answers and progress, as described above.</span>
       </label>
-      <button className="btn lime big" disabled={!ok} onClick={onAgree}>
+      <label className="agreebox">
+        <input type="checkbox" checked={photos} disabled={!gate} onChange={(e) => setPhotos(e.target.checked)} />
+        <span>Photos of book work: my children may take photos of their homework in their book so the tutor can see them. Only the tutor sees them. (You can untick this.)</span>
+      </label>
+      <button className="btn lime big" disabled={!ok || !gate} onClick={() => onAgree(photos)}>
         Agree and continue
       </button>
     </div>
