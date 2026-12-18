@@ -4,7 +4,7 @@
  * attempts), so swapping the backend only changes this file.
  */
 import { useSyncExternalStore } from 'react';
-import type { HelpLanguage } from '@wq/content';
+import { stickersEarned, type HelpLanguage } from '@wq/content';
 
 export type Mode = 'with_tutor' | 'independent';
 export type BuddyId = 'kami' | 'pip' | 'bubba' | 'dot';
@@ -18,6 +18,8 @@ export interface Learner {
   stars: number;
   prefs: Record<string, string | number>;
   familyId?: string;
+  /** Photo proof of book work. On unless the tutor switches it off for this child. */
+  photoProof?: boolean;
 }
 
 export interface Family {
@@ -33,6 +35,21 @@ export interface HwTask {
   words?: string[];
   text?: string;
   quest?: string;
+  /** Tutor's switches for this step. Anything left out uses the default. */
+  opts?: TaskOpts;
+}
+
+export type SpellStep = 'look' | 'say' | 'write' | 'check' | 'type';
+
+export interface TaskOpts {
+  /** Photo of the book work: after every word, once at the end, or not needed. */
+  photo?: 'each' | 'end' | 'off';
+  /** Which spelling steps to include (default: all). */
+  steps?: SpellStep[];
+  /** Only these children get this step (default: everyone the homework is for). */
+  forIds?: string[];
+  /** Read the step aloud automatically. Default: the child's own setting. */
+  read?: boolean;
 }
 
 export interface Homework {
@@ -73,6 +90,21 @@ export interface BookTask {
   quest: string;
   prompt: string;
   done: number | null;
+  photoId?: string;
+}
+
+/** Details of a saved photo of book work. The picture is in IndexedDB (services/photos.ts). */
+export interface PhotoMeta {
+  id: string;
+  learnerId: string;
+  label: string;
+  prompt: string;
+  t: number;
+  hwId?: string;
+  taskId?: string;
+  /** Tutor's verdict: looks good, or please do it again. */
+  review?: 'good' | 'again';
+  note?: string;
 }
 
 export interface Session {
@@ -103,6 +135,7 @@ interface Data {
   contribDone: string[];
   /** Families whose parent agreed to the consent screen on this device. */
   consented: string[];
+  photos: PhotoMeta[];
 }
 
 const KEY = 'wq_pwa_v1';
@@ -118,6 +151,7 @@ const EMPTY: Data = {
   contribPoints: 0,
   contribDone: [],
   consented: [],
+  photos: [],
 };
 
 /** Local calendar date as yyyy-mm-dd (never UTC). */
@@ -194,10 +228,41 @@ export const store = {
     if (l) l.prefs = { ...l.prefs, [key]: value };
     commit();
   },
-  addStars(id: string, n: number) {
+  /** Adds stars and returns how many NEW stickers that earned (0 if none). */
+  addStars(id: string, n: number): number {
     const l = data.learners.find((x) => x.id === id);
-    if (l) l.stars += n;
+    if (!l) return 0;
+    const before = stickersEarned(l.stars);
+    l.stars += n;
     commit();
+    return stickersEarned(l.stars) - before;
+  },
+  /** Whether this child has to send a photo for book work. */
+  needsPhoto(id: string | undefined): boolean {
+    return data.learners.find((x) => x.id === id)?.photoProof !== false;
+  },
+  addPhoto(m: PhotoMeta) {
+    data.photos.push(m);
+    commit();
+  },
+  reviewPhoto(id: string, review: PhotoMeta['review'], note?: string) {
+    const p = data.photos.find((x) => x.id === id);
+    if (p) {
+      p.review = review;
+      if (note !== undefined) p.note = note;
+    }
+    commit();
+  },
+  removePhoto(id: string) {
+    data.photos = data.photos.filter((x) => x.id !== id);
+    commit();
+  },
+  photosFor(learnerId?: string): PhotoMeta[] {
+    return data.photos.filter((p) => !learnerId || p.learnerId === learnerId).sort((a, b) => b.t - a.t);
+  },
+  /** The steps of a homework that apply to this child. */
+  tasksFor(h: Homework, learnerId: string): HwTask[] {
+    return h.tasks.filter((t) => !t.opts?.forIds || t.opts.forIds.includes(learnerId));
   },
   startSession(learnerId: string, mode: Mode): Session {
     const s: Session = { id: uid(), learnerId, mode, start: Date.now(), end: null, attempts: [], quests: [], book: [] };

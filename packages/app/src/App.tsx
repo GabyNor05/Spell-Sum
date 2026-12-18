@@ -15,6 +15,9 @@ import { WordCards } from './quests/WordCards';
 import { WordHunt } from './quests/WordHunt';
 import { TutorDashboard, TutorPin } from './Tutor';
 import { Formation, FormationPractice } from './quests/Formation';
+import { PhotoCapture } from './PhotoProof';
+import { MeTab, StickerBook, TabBar, type Tab } from './Shell';
+import { STICKERS, stickersEarned } from '@wq/content';
 import { Letters } from './quests/Letters';
 import { MagicE } from './quests/MagicE';
 import { SentenceBuilder } from './quests/SentenceBuilder';
@@ -23,7 +26,8 @@ import { HomeworkPanel, SpellingPractice, progressText, taskLabel } from './Home
 import type { Homework, HwTask } from './services/store';
 
 type QuestId = 'sight' | 'cards' | 'guess' | 'hunt' | 'match' | 'form' | 'letters' | 'magic' | 'sounds' | 'sentence' | 'skip' | 'times' | 'addsub' | 'clock';
-type Screen = 'join' | 'consent' | 'who' | 'home' | 'pin' | 'tutor' | 'hwtask' | QuestId;
+type Screen = 'join' | 'consent' | 'who' | 'home' | 'homework' | 'stickers' | 'me' | 'pin' | 'tutor' | 'hwtask' | QuestId;
+const TAB_SCREENS: Screen[] = ['home', 'homework', 'stickers', 'me'];
 
 interface QuestInfo {
   id: QuestId;
@@ -83,6 +87,8 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
   const [bursts, setBursts] = useState<{ id: number; bits: { left: number; dx: number; r: number; c: string; delay: number }[] }[]>([]);
   const [modal, setModal] = useState<Modal>(null);
   const [starPop, setStarPop] = useState(0);
+  const [newSticker, setNewSticker] = useState<number | null>(null);
+  const contentRef = useRef<HTMLElement>(null);
   const itemStart = useRef(Date.now());
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -148,7 +154,21 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
     stopSpeaking();
     setBubble(null);
     setScreen(s);
+    if (TAB_SCREENS.includes(s) || s === 'who') setHw(null);
     window.scrollTo(0, 0);
+    contentRef.current?.scrollTo(0, 0);
+  }
+
+  /** Adds stars; a new sticker pops up when a child earns one. */
+  function award(n: number) {
+    if (!n || !learner) return;
+    const gained = store.addStars(learner.id, n);
+    setStarPop((x) => x + 1);
+    if (gained > 0) {
+      setNewSticker(stickersEarned(store.learner(learner.id)!.stars) - 1);
+      confetti();
+      setTimeout(() => speak('You earned a new sticker!'), 400);
+    }
   }
 
   function finish() {
@@ -175,9 +195,9 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
           learner,
           session,
           help,
-          say: (en, ar) => {
+          say: (en, ar, silent) => {
             setBubble({ en: plainText(en), raw: en, ar });
-            if (autoRead) speak(en);
+            if (autoRead && !silent) speak(en);
           },
           praise: (extra) => {
             const p = pick(PRAISE);
@@ -203,11 +223,10 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             store.touch(session.id, (s) => s.quests.push({ q: quest, t: Date.now() }));
             if (hw && hw.task.kind === 'quest' && hw.task.quest === quest) markHwDone();
           },
-          addStars: (n) => {
-            if (!n) return;
-            store.addStars(learner.id, n);
-            setStarPop((x) => x + 1);
-          },
+          addStars: award,
+          proof: !store.needsPhoto(learner.id) ? 'off' : hw?.task.opts?.photo ?? (hw?.task.kind === 'spell' ? 'end' : 'each'),
+          hwCtx: hw ? { hwId: hw.hw.id, taskId: hw.task.id } : undefined,
+          taskOpts: hw?.task.opts,
           bookTask: (quest, prompt, after) => {
             store.touch(session.id, (s) => s.book.push({ quest, prompt, done: null }));
             setModal({ kind: 'book', quest, prompt, after, index: store.session(session.id)!.book.length - 1 });
@@ -225,7 +244,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
       p.tasks[task.id] = { done: Date.now(), results: results ?? p.tasks[task.id]?.results };
     });
     const p = store.progressOf(h.id, learner.id);
-    const all = h.tasks.every((t) => p.tasks[t.id]?.done);
+    const all = store.tasksFor(h, learner.id).every((t) => p.tasks[t.id]?.done);
     toast(all ? 'All your homework is done for today!' : 'Step done! Back to your homework.');
     if (all) confetti();
   }
@@ -251,6 +270,13 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
   const famName = data.families.find((f) => f.id === data.deviceFamily)?.name;
   const title = quest ? quest.name : screen === 'hwtask' && hw ? 'Homework' : inTutor ? 'Tutor' : 'Spell & Sum';
   const kids = store.deviceLearners();
+  const todoCount = learner
+    ? store.homeworkFor(learner.id).reduce((n, h) => {
+        const p = store.progressOf(h.id, learner.id);
+        return n + store.tasksFor(h, learner.id).filter((t) => !p.tasks[t.id]?.done).length;
+      }, 0)
+    : 0;
+  const tabScreen = !!learner && !!session && TAB_SCREENS.includes(screen);
 
   let body: ReactNode = null;
   if (screen === 'join') {
@@ -385,19 +411,16 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </div>
           </div>
         </div>
-        <div className="row start">
-          <button
-            className="chip readto"
-            aria-pressed={autoRead}
-            onClick={() => {
-              store.setPref(learner.id, 'autoRead', autoRead ? 0 : 1);
-              if (!autoRead) speak('I will read to you.');
-            }}
-          >
-            <UiIcon name="Hear it" size={22} /> Read to me: {autoRead ? 'on' : 'off'}
+        {todoCount > 0 && (
+          <button className="todobanner" onClick={() => go('homework')}>
+            <UiIcon name="Book" size={34} />
+            <span className="grow">
+              <b>{todoCount} homework step{todoCount > 1 ? 's' : ''} to do</b>
+              <small>Tap to see them</small>
+            </span>
+            <span className="go">Go</span>
           </button>
-        </div>
-        <HomeworkPanel learner={learner} onOpen={openHomework} speak={speak} />
+        )}
         <div className="tabs" role="tablist">
           <button role="tab" aria-selected={tab === 'en'} onClick={() => setTab('en')}>
             English
@@ -430,19 +453,41 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </div>
           ))}
         </div>
-        <div className="bar">
-          <Icon name="book" size={22} />
-          <span className="grow">{booksDone ? `${booksDone} book task${booksDone > 1 ? 's' : ''} done today` : 'Each quest ends with a book task.'}</span>
-          {store.homeworkFor(learner.id).length > 0 && (
-            <button className="btn sm plain" onClick={sendProgress}>
-              Send progress to my tutor
-            </button>
-          )}
-          <button className="btn sm plain" onClick={finish}>
-            Finish
-          </button>
-        </div>
       </section>
+    );
+  } else if (screen === 'homework' && learner && session) {
+    const list = store.homeworkFor(learner.id);
+    body = (
+      <section className="screen narrow">
+        <h1 className="hero">My homework</h1>
+        {list.length ? (
+          <HomeworkPanel learner={learner} onOpen={openHomework} speak={speak} limit={10} />
+        ) : (
+          <div className="card empty">
+            <b>No homework right now.</b>
+            <span>Go and play an activity!</span>
+            <button className="btn" onClick={() => go('home')}>
+              Play
+            </button>
+          </div>
+        )}
+      </section>
+    );
+  } else if (screen === 'stickers' && learner && session) {
+    body = <StickerBook learner={learner} speak={speak} />;
+  } else if (screen === 'me' && learner && session) {
+    body = (
+      <MeTab
+        learner={learner}
+        autoRead={autoRead}
+        onToggleRead={() => {
+          store.setPref(learner.id, 'autoRead', autoRead ? 0 : 1);
+          if (!autoRead) speak('I will read to you.');
+        }}
+        onSend={sendProgress}
+        onSwitch={finish}
+        hasHomework={store.homeworkFor(learner.id).length > 0}
+      />
     );
   } else if (screen === 'pin') {
     body = (
@@ -473,6 +518,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
         {t.kind === 'spell' ? (
           <SpellingPractice
             words={t.words ?? []}
+            opts={t.opts}
             onDone={(results) => {
               markHwDone(results);
               go('home');
@@ -515,7 +561,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
 
   return (
     <QuestContext.Provider value={api}>
-      <div className="app">
+      <div className="app shell">
         <header className="top">
           {screen === 'tutor' && entry === 'tutor' && onExit ? (
             <button className="btn plain sm" onClick={onExit}>
@@ -523,7 +569,7 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </button>
           ) : (
             screen !== 'who' &&
-            screen !== 'home' &&
+            !TAB_SCREENS.includes(screen) &&
             screen !== 'join' &&
             screen !== 'consent' && (
               <button className="iconbtn" aria-label="Back" onClick={() => go(learner && session ? 'home' : 'who')}>
@@ -544,7 +590,9 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </>
           )}
         </header>
-        {body}
+        <main className="content" ref={contentRef}>
+          {body}
+        </main>
         {bubble && (quest || screen === 'hwtask') && learner && (
           <div className="say">
             <Buddy id={learner.buddy} size={58} />
@@ -561,7 +609,32 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             </div>
           </div>
         )}
+        {tabScreen && <TabBar tab={screen as Tab} onTab={(t) => go(t)} todo={todoCount} />}
       </div>
+
+      {newSticker !== null && STICKERS[newSticker] && (
+        <div className="modal" onClick={() => setNewSticker(null)}>
+          <div className="sheet" role="dialog" aria-label="New sticker">
+            <div className="bigsticker">{STICKERS[newSticker]!.emoji}</div>
+            <h3>New sticker!</h3>
+            <div className="task">{STICKERS[newSticker]!.name}</div>
+            <div className="row">
+              <button
+                className="btn sun"
+                onClick={() => {
+                  setNewSticker(null);
+                  if (learner && session) go('stickers');
+                }}
+              >
+                Put it in my book
+              </button>
+              <button className="btn plain sm" onClick={() => setNewSticker(null)}>
+                Keep playing
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {modal?.kind === 'mode' && (
         <div className="modal" onClick={(e) => e.target === e.currentTarget && setModal(null)}>
@@ -592,35 +665,53 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
             <div className="ar ar-help" lang="ar">
               اكتب في دفترك
             </div>
-            <div className="row">
-              <button
-                className="btn sun"
-                onClick={() => {
+            {api && api.proof !== 'off' ? (
+              <PhotoCapture
+                label={modal.quest}
+                prompt={modal.prompt}
+                onSaved={(photoId) => {
                   const idx = modal.index;
                   store.touch(session.id, (s) => {
-                    if (s.book[idx]) s.book[idx].done = Date.now();
+                    if (s.book[idx]) {
+                      s.book[idx].done = Date.now();
+                      s.book[idx].photoId = photoId;
+                    }
                   });
-                  store.addStars(learner.id, 2);
-                  setStarPop((x) => x + 1);
-                  confetti();
                   const after = modal.after;
                   setModal(null);
                   after?.();
                 }}
-              >
-                I did it
-              </button>
-              <button
-                className="btn plain sm"
-                onClick={() => {
-                  const after = modal.after;
-                  setModal(null);
-                  after?.();
-                }}
-              >
-                Later
-              </button>
-            </div>
+              />
+            ) : (
+              <div className="row">
+                <button
+                  className="btn sun"
+                  onClick={() => {
+                    const idx = modal.index;
+                    store.touch(session.id, (s) => {
+                      if (s.book[idx]) s.book[idx].done = Date.now();
+                    });
+                    award(2);
+                    confetti();
+                    const after = modal.after;
+                    setModal(null);
+                    after?.();
+                  }}
+                >
+                  I did it
+                </button>
+                <button
+                  className="btn plain sm"
+                  onClick={() => {
+                    const after = modal.after;
+                    setModal(null);
+                    after?.();
+                  }}
+                >
+                  Later
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

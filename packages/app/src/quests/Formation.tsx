@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { GLYPHS, ZONE_TIPS, startPoint, zoneOf, type Zone } from '../content/strokes';
 import { useQuest } from '../AppContext';
+import { PhotoCapture } from '../PhotoProof';
 import { L } from '../services/speech';
 import { Icon } from '../components/art';
 
@@ -156,7 +157,7 @@ export function FormationPractice({ text, onDone }: { text: string; onDone?: () 
     // A short word is said as a word; single letters and numbers are said by their NAMES (ay, bee, see).
     const single = /^(\S ?)+$/.test(word) && word.split(' ').every((t) => t.length === 1);
     const what = word.length > 12 ? (single ? 'these letters' : 'these') : single ? word.split(' ').map((c) => L(c)).join(', ') : word;
-    q.say(`Watch how we write ${what}. ${tips}`, 'شاهد ثم اكتب في دفترك');
+    q.say(`Watch how we write ${what}. ${tips}`, 'شاهد ثم اكتب في دفترك', q.taskOpts?.read === false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
@@ -201,17 +202,28 @@ export function FormationPractice({ text, onDone }: { text: string; onDone?: () 
         <div className="bookstep">
           <b>Now write it in your book 3 times.</b>
           <span>Keep to the lines, like the cat.</span>
-          <button
-            className="btn lime"
-            onClick={() => {
-              q.logAttempt('Letter shapes', word, true);
-              q.addStars(2);
-              q.confetti();
-              onDone();
-            }}
-          >
-            <Icon name="check" size={22} /> I wrote it
-          </button>
+          {q.proof !== 'off' ? (
+            <PhotoCapture
+              label={`Letter shapes: ${word}`}
+              prompt={`Write ${word} in your book`}
+              onSaved={() => {
+                q.logAttempt('Letter shapes', word, true);
+                onDone();
+              }}
+            />
+          ) : (
+            <button
+              className="btn lime"
+              onClick={() => {
+                q.logAttempt('Letter shapes', word, true);
+                q.addStars(2);
+                q.confetti();
+                onDone();
+              }}
+            >
+              <Icon name="check" size={22} /> I wrote it
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -263,7 +275,7 @@ export function Formation() {
           />
         </label>
       )}
-      {text ? <FormationPractice text={text} onDone={() => q.bookTask('Letter shapes', `Write ${text} three times`, () => setPage((p) => p + 1))} /> : <div className="empty">Type a word to watch it being written.</div>}
+      {text ? <FormationPractice text={text} onDone={() => setPage((p) => p + 1)} /> : <div className="empty">Type a word to watch it being written.</div>}
       {set !== 'word' && chunks.length > 1 && (
         <div className="row">
           <button className="btn plain" onClick={() => setPage((p) => (p - 1 + chunks.length) % chunks.length)}>

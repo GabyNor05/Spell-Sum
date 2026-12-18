@@ -479,3 +479,54 @@ h1.hero { font-size: 32px; }
 .gapbox { min-width: 1.05em; padding: 0 4px; margin: 0 2px; color: #555; }
 .sentline, .wbank { width: 100%; }
 .opt { text-align: center; } .opt.sound { display: flex; align-items: center; justify-content: center; }
+
+/* ---- app shell: fixed header, scrolling content, bottom tab bar ---- */
+.app.shell { height: 100vh; height: 100dvh; min-height: 0; padding: 0; gap: 0; overflow: hidden; }
+.app.shell > .top { flex: none; padding: calc(env(safe-area-inset-top) + 8px) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); background: var(--bg); border-bottom: 2px solid var(--line); }
+.app.shell > .content { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding: 14px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); }
+.app.shell > .say { flex: none; padding: 6px 16px 8px; background: var(--bg); }
+.tabbar { flex: none; display: flex; background: var(--surface); border-top: 2px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar button { flex: 1; min-height: 68px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 800; font-size: 14px; color: var(--muted); position: relative; }
+.tabbar button.on { color: var(--navy); background: color-mix(in srgb, var(--sun) 35%, transparent); box-shadow: inset 0 4px 0 var(--sun-sh); }
+.tabicon { position: relative; display: grid; place-items: center; }
+.tabicon .dot { position: absolute; top: -6px; right: -12px; min-width: 20px; height: 20px; border-radius: 99px; background: var(--coral); color: var(--navy); font-size: 12px; display: grid; place-items: center; padding: 0 5px; }
+@media (min-width: 700px) { .tabbar button { font-size: 16px; min-height: 76px; } }
+.todobanner { display: flex; align-items: center; gap: 12px; text-align: left; border-radius: 20px; padding: 12px 16px; background: var(--surface); border: 3px solid var(--sun-sh); width: 100%; }
+.todobanner small { display: block; color: var(--muted); font-weight: 700; }
+.todobanner .go { background: var(--sun); color: var(--navy); border-radius: 12px; padding: 8px 16px; font-weight: 800; }
+.empty { display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; padding: 24px; }
+
+/* sticker book */
+.stickprog { display: flex; flex-direction: column; gap: 8px; }
+.meter { height: 18px; border-radius: 99px; background: var(--surface2); overflow: hidden; }
+.meter i { display: block; height: 100%; background: var(--sun); border-radius: 99px; transition: width 0.4s; }
+.stickergrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+.sticker { aspect-ratio: 1; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-weight: 800; font-size: 14px; text-align: center; }
+.sticker.got { background: #fff; color: var(--navy); border: 3px solid var(--sun-sh); transform: rotate(var(--r, -2deg)); }
+.sticker.got:nth-child(3n) { --r: 2.5deg; } .sticker.got:nth-child(3n+1) { --r: -3deg; }
+.sticker.lock { background: var(--surface2); border: 3px dashed var(--line); color: var(--muted); }
+.semoji { font-size: 44px; line-height: 1; }
+.bigsticker { font-size: 110px; line-height: 1; animation: epop 0.7s ease-out; }
+.mecard { display: flex; gap: 16px; align-items: center; }
+
+/* photo proof */
+.photo { display: flex; flex-direction: column; gap: 10px; align-items: center; width: 100%; }
+.photohint { margin: 0; font-weight: 700; color: var(--muted); }
+.camerabtn { min-height: 72px; font-size: 20px; }
+.photoprev { width: 100%; max-height: 46vh; object-fit: contain; border-radius: 16px; background: #fff; border: 3px solid var(--line); }
+.small.bad { color: #b03a1c; }
+
+/* tutor: step options and photo gallery */
+.stepitem { list-style: none; display: block; }
+.stepopts { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 12px; padding: 10px; border-radius: 14px; background: var(--surface2); }
+.photogrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 10px; }
+.thumb { position: relative; display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--surface); box-shadow: 0 2px 0 var(--line); text-align: left; }
+.thumb img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; }
+.thumb .cap { padding: 6px 8px; font-size: 13px; }
+.thumb .rv { position: absolute; top: 6px; right: 6px; font-size: 12px; font-weight: 800; padding: 3px 8px; border-radius: 99px; background: var(--lime); color: var(--navy); }
+.thumb .rv.again { background: var(--coral); }
+.sheet.viewer { max-width: 640px; max-height: 92vh; overflow: auto; }
+.photobig { width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #fff; }
+.proto[hidden] { display: none !important; }
+.meter { width: 100%; }
+.bigsticker { margin-bottom: 14px; padding-top: 6px; }

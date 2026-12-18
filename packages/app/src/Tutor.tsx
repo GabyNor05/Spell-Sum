@@ -3,7 +3,9 @@ import type { HelpLanguage } from '@wq/content';
 import { summariseSession, type AttemptRecord } from '@wq/core';
 import { BUDDIES, Buddy } from './components/art';
 import { NumberPad, type PadKey } from './components/NumberPad';
-import { store, today, uid, type BuddyId, type HwTask, type Learner, type Session, type Theme } from './services/store';
+import { STICKERS, stickersEarned } from '@wq/content';
+import { usePhotoURL, deletePhotoBlob } from './services/photos';
+import { store, today, uid, type BuddyId, type HwTask, type Learner, type PhotoMeta, type Session, type SpellStep, type TaskOpts, type Theme } from './services/store';
 import { QUEST_NAMES, progressText, taskLabel } from './Homework';
 
 function fmt(t: number) {
@@ -124,6 +126,7 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
     <>
       <HomeworkBuilder toast={toast} />
       <HomeworkProgress toast={toast} />
+      <PhotoGallery />
 
       <div className="panel">
         <h2>Families</h2>
@@ -171,8 +174,16 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
                 <div style={{ flex: 1 }}>
                   <b className="lname">{l.name}</b>
                   <div className="small">
-                    Grade {l.grade} · {l.stars} stars · {sessions.length} sessions
+                    Grade {l.grade} · {l.stars} stars · {stickersEarned(l.stars)}/{STICKERS.length} stickers · {sessions.length} sessions
                   </div>
+                  <button
+                    className="chip"
+                    aria-pressed={l.photoProof !== false}
+                    onClick={() => store.updateLearner(l.id, { photoProof: l.photoProof === false })}
+                    title="When on, book work needs a photo before it counts"
+                  >
+                    Photo proof of book work: {l.photoProof !== false ? 'on' : 'off'}
+                  </button>
                 </div>
                 <label className="field compact">
                   Help
@@ -405,11 +416,14 @@ function HomeworkBuilder({ toast }: { toast: (m: string) => void }) {
       {tasks.length > 0 && (
         <ol className="steplist">
           {tasks.map((t) => (
-            <li key={t.id}>
-              <span className="grow">{taskLabel(t)}</span>
-              <button className="btn plain sm" onClick={() => setTasks((x) => x.filter((y) => y.id !== t.id))}>
-                Remove
-              </button>
+            <li key={t.id} className="stepitem">
+              <div className="lrow">
+                <span className="grow">{taskLabel(t)}</span>
+                <button className="btn plain sm" onClick={() => setTasks((x) => x.filter((y) => y.id !== t.id))}>
+                  Remove
+                </button>
+              </div>
+              <StepOptions task={t} who={who} onChange={(opts) => setTasks((x) => x.map((y) => (y.id === t.id ? { ...y, opts } : y)))} />
             </li>
           ))}
         </ol>
@@ -470,18 +484,21 @@ function HomeworkProgress({ toast }: { toast: (m: string) => void }) {
             const l = store.learner(id);
             if (!l) return null;
             const p = store.progressOf(h.id, id);
-            const done = h.tasks.filter((t) => p.tasks[t.id]?.done).length;
-            const missed = h.tasks.flatMap((t) => (p.tasks[t.id]?.results ?? []).filter((r) => !r.ok).map((r) => r.word));
+            const mine = store.tasksFor(h, l.id);
+            const done = mine.filter((t) => p.tasks[t.id]?.done).length;
+            const missed = mine.flatMap((t) => (p.tasks[t.id]?.results ?? []).filter((r) => !r.ok).map((r) => r.word));
+            const photoN = store.data.photos.filter((x) => x.hwId === h.id && x.learnerId === l.id).length;
             return (
               <div className="sess" key={id}>
                 <div className="meta">
                   <b>{l.name}</b>
-                  <span className={`tag ${done === h.tasks.length ? 'tut' : ''}`}>
-                    {done}/{h.tasks.length} done
+                  <span className={`tag ${done === mine.length ? 'tut' : ''}`}>
+                    {done}/{mine.length} done
                   </span>
+                  <span className="tag">{photoN} photo{photoN === 1 ? '' : 's'}</span>
                   <span className="tag">{p.seen ? 'Opened' : 'Not opened yet'}</span>
                 </div>
-                <div className="small">{h.tasks.map((t) => `${p.tasks[t.id]?.done ? '✓' : '○'} ${taskLabel(t)}`).join(' · ')}</div>
+                <div className="small">{mine.map((t) => `${p.tasks[t.id]?.done ? '✓' : '○'} ${taskLabel(t)}`).join(' · ')}</div>
                 {missed.length > 0 && (
                   <div className="small">
                     <b>Practise again:</b> {missed.join(', ')}
@@ -497,6 +514,189 @@ function HomeworkProgress({ toast }: { toast: (m: string) => void }) {
           })}
         </div>
       ))}
+    </div>
+  );
+}
+
+
+const SPELL_STEPS: [SpellStep, string][] = [
+  ['look', 'Look'],
+  ['say', 'Say'],
+  ['write', 'Cover and write'],
+  ['check', 'Check'],
+  ['type', 'Type it'],
+];
+
+/** Switches for one homework step: which parts to show, photo proof, read-aloud, and who it is for. */
+function StepOptions({ task, who, onChange }: { task: HwTask; who: string[]; onChange: (o: TaskOpts) => void }) {
+  const o = task.opts ?? {};
+  const set = (patch: Partial<TaskOpts>) => onChange({ ...o, ...patch });
+  const steps = o.steps ?? SPELL_STEPS.map((x) => x[0]);
+  const bookWork = task.kind !== 'quest' || ['form', 'sentence', 'magic', 'sounds', 'letters'].includes(task.quest ?? '');
+  return (
+    <div className="stepopts">
+      {task.kind === 'spell' && (
+        <div className="field">
+          Steps to include
+          <div className="chips">
+            {SPELL_STEPS.map(([id, name]) => (
+              <button
+                key={id}
+                className="chip"
+                aria-pressed={steps.includes(id)}
+                onClick={() => {
+                  const next = steps.includes(id) ? steps.filter((x) => x !== id) : SPELL_STEPS.map((x) => x[0]).filter((x) => x === id || steps.includes(x));
+                  if (next.length) set({ steps: next });
+                }}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {bookWork && (
+        <label className="field compact">
+          Photo of their book work
+          <select value={o.photo ?? (task.kind === 'spell' ? 'end' : 'each')} onChange={(e) => set({ photo: e.target.value as TaskOpts['photo'] })}>
+            {task.kind === 'spell' && <option value="end">One photo at the end</option>}
+            <option value="each">{task.kind === 'spell' ? 'A photo after every word' : 'Required'}</option>
+            <option value="off">Not needed</option>
+          </select>
+        </label>
+      )}
+      <button className="chip" aria-pressed={o.read !== false} onClick={() => set({ read: o.read === false ? true : false })}>
+        Read aloud: {o.read !== false ? 'on' : 'off'}
+      </button>
+      {who.length > 1 && (
+        <div className="field">
+          This step is for
+          <div className="chips">
+            {who.map((id) => {
+              const l = store.learner(id);
+              const ids = o.forIds ?? who;
+              return (
+                <button
+                  key={id}
+                  className="chip"
+                  aria-pressed={ids.includes(id)}
+                  onClick={() => {
+                    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+                    if (next.length) set({ forIds: next.length === who.length ? undefined : next });
+                  }}
+                >
+                  {l?.name}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Photos of book work. They live on this device until Firebase is added. */
+function PhotoGallery() {
+  const d = store.data;
+  const [who, setWho] = useState<string>('all');
+  const [open, setOpen] = useState<PhotoMeta | null>(null);
+  const list = store.photosFor(who === 'all' ? undefined : who);
+  if (!d.photos.length) {
+    return (
+      <div className="panel">
+        <h2>Book photos</h2>
+        <p className="small">When a child sends a photo of their writing it shows up here, so you can see how they form their letters.</p>
+      </div>
+    );
+  }
+  return (
+    <div className="panel">
+      <h2>Book photos</h2>
+      <p className="small">Photos stay on this device until the online version is switched on.</p>
+      <div className="chips">
+        <button className="chip" aria-pressed={who === 'all'} onClick={() => setWho('all')}>
+          Everyone
+        </button>
+        {d.learners.map((l) => (
+          <button key={l.id} className="chip" aria-pressed={who === l.id} onClick={() => setWho(l.id)}>
+            {l.name} ({store.photosFor(l.id).length})
+          </button>
+        ))}
+      </div>
+      <div className="photogrid">
+        {list.map((p) => (
+          <Thumb key={p.id} p={p} onOpen={() => setOpen(p)} />
+        ))}
+      </div>
+      {open && <PhotoViewer p={d.photos.find((x) => x.id === open.id) ?? open} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+function Thumb({ p, onOpen }: { p: PhotoMeta; onOpen: () => void }) {
+  const url = usePhotoURL(p.id);
+  const l = store.learner(p.learnerId);
+  return (
+    <button className="thumb" onClick={onOpen} aria-label={`${l?.name}: ${p.label}`}>
+      {url ? <img src={url} alt="" /> : <span className="small">…</span>}
+      <span className="cap">
+        <b>{l?.name}</b> {p.label}
+      </span>
+      {p.review && <span className={`rv ${p.review}`}>{p.review === 'good' ? '✓ Good' : '↻ Again'}</span>}
+    </button>
+  );
+}
+
+function PhotoViewer({ p, onClose }: { p: PhotoMeta; onClose: () => void }) {
+  const url = usePhotoURL(p.id);
+  const l = store.learner(p.learnerId);
+  const [note, setNote] = useState(p.note ?? '');
+  return (
+    <div className="modal" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet viewer" role="dialog" aria-label="Photo">
+        <b>
+          {l?.name} · {p.label}
+        </b>
+        <div className="small">{fmt(p.t)}</div>
+        {url && <img className="photobig" src={url} alt={`${l?.name}'s book page`} />}
+        <input value={note} placeholder="Note for the child (optional)" onChange={(e) => setNote(e.target.value)} aria-label="Note" />
+        <div className="row">
+          <button
+            className="btn lime"
+            onClick={() => {
+              store.reviewPhoto(p.id, 'good', note);
+              onClose();
+            }}
+          >
+            Looks good
+          </button>
+          <button
+            className="btn coral"
+            onClick={() => {
+              store.reviewPhoto(p.id, 'again', note);
+              onClose();
+            }}
+          >
+            Do it again
+          </button>
+        </div>
+        <div className="row">
+          <button
+            className="btn plain sm"
+            onClick={() => {
+              store.removePhoto(p.id);
+              void deletePhotoBlob(p.id);
+              onClose();
+            }}
+          >
+            Delete photo
+          </button>
+          <button className="btn plain sm" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

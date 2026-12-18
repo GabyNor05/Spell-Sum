@@ -3,7 +3,8 @@ import { checkTypedAnswer } from '@wq/core';
 import { useQuest } from './AppContext';
 import { HeroIcon, Icon, UiIcon } from './components/art';
 import { spellOut } from './services/speech';
-import { store, type Homework, type HwTask, type Learner, type WordResult } from './services/store';
+import { PhotoCapture } from './PhotoProof';
+import { store, type Homework, type HwTask, type Learner, type TaskOpts, type WordResult } from './services/store';
 
 export const QUEST_NAMES: Record<string, { name: string; icon: string }> = {
   sight: { name: 'Sight Words', icon: 'Sight words' },
@@ -45,7 +46,7 @@ export function progressText(l: Learner) {
   for (const h of store.data.homework.filter((x) => x.learnerIds.includes(l.id)).sort((a, b) => (a.day > b.day ? 1 : -1))) {
     const p = store.progressOf(h.id, l.id);
     lines.push(`${h.day} · ${h.title}`);
-    for (const t of h.tasks) {
+    for (const t of store.tasksFor(h, l.id)) {
       const tp = p.tasks[t.id];
       let extra = '';
       if (tp?.results?.length) {
@@ -60,7 +61,7 @@ export function progressText(l: Learner) {
 }
 
 /** Homework list on the learner's home screen, with the "new homework" notice. */
-export function HomeworkPanel({ learner, onOpen, speak }: { learner: Learner; onOpen: (hw: Homework, task: HwTask) => void; speak: (t: string) => void }) {
+export function HomeworkPanel({ learner, onOpen, speak, limit = 3 }: { learner: Learner; onOpen: (hw: Homework, task: HwTask) => void; speak: (t: string) => void; limit?: number }) {
   const list = store.homeworkFor(learner.id);
   const unseen = store.unseenFor(learner.id);
   if (!list.length) return null;
@@ -80,9 +81,10 @@ export function HomeworkPanel({ learner, onOpen, speak }: { learner: Learner; on
           </button>
         </div>
       )}
-      {list.slice(0, 3).map((h) => {
+      {list.slice(0, limit).map((h) => {
         const p = store.progressOf(h.id, learner.id);
-        const doneCount = h.tasks.filter((t) => p.tasks[t.id]?.done).length;
+        const mine = store.tasksFor(h, learner.id);
+        const doneCount = mine.filter((t) => p.tasks[t.id]?.done).length;
         return (
           <div className="card hwcard" key={h.id}>
             <div className="hwhead">
@@ -91,12 +93,12 @@ export function HomeworkPanel({ learner, onOpen, speak }: { learner: Learner; on
                 <div className="small">{niceDay(h.day)}</div>
               </div>
               <div className="hwcount">
-                {doneCount} of {h.tasks.length}
+                {doneCount} of {mine.length}
               </div>
             </div>
             {h.note && <p className="hwnote">{h.note}</p>}
             <div className="hwtasks">
-              {h.tasks.map((t, i) => {
+              {mine.map((t, i) => {
                 const done = !!p.tasks[t.id]?.done;
                 return (
                   <button
@@ -130,7 +132,7 @@ export function HomeworkPanel({ learner, onOpen, speak }: { learner: Learner; on
   );
 }
 
-type Step = 'look' | 'say' | 'write' | 'check' | 'type';
+type Step = 'look' | 'say' | 'write' | 'check' | 'type' | 'photo';
 const STEPS: [Step, string][] = [
   ['look', 'Look'],
   ['say', 'Say'],
@@ -140,10 +142,15 @@ const STEPS: [Step, string][] = [
 ];
 
 /** Look, say, cover, write, check, then type it: one word at a time. */
-export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (results: WordResult[]) => void }) {
+export function SpellingPractice({ words, opts, onDone }: { words: string[]; opts?: TaskOpts; onDone: (results: WordResult[]) => void }) {
   const q = useQuest();
+  // The tutor can switch steps off. The steps that stay keep their order.
+  const on = (opts?.steps?.length ? opts.steps : STEPS.map((x) => x[0])) as Step[];
+  const flow = STEPS.filter(([s]) => on.includes(s));
+  const silent = opts?.read === false;
+  const proof = q.proof;
   const [i, setI] = useState(0);
-  const [step, setStep] = useState<Step>('look');
+  const [step, setStep] = useState<Step>(flow[0]![0]);
   const [typed, setTyped] = useState('');
   const [verdict, setVerdict] = useState<'' | 'correct' | 'close' | 'wrong'>('');
   const [tries, setTries] = useState(0);
@@ -153,16 +160,29 @@ export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (
   const spelled = spellOut(word);
 
   function sayFor(s: Step) {
-    if (s === 'look') q.say(`Look at the word. ${word}. ${spelled}. ${word}.`, 'انظر إلى الكلمة');
-    if (s === 'say') q.say(`Now you say it, and spell it out loud: ${word}.`, 'قلها وتهجّها');
-    if (s === 'write') q.say(`I covered it! Write ${word} in your book.`, 'اكتبها في دفترك');
-    if (s === 'check') q.say('Check your book. Did you get it right?', 'تحقق من دفترك');
-    if (s === 'type') q.say(`Now type ${word}.`, 'اكتب الكلمة');
+    if (s === 'look') q.say(`Look at the word. ${word}. ${spelled}. ${word}.`, 'انظر إلى الكلمة', silent);
+    if (s === 'say') q.say(`Now you say it, and spell it out loud: ${word}.`, 'قلها وتهجّها', silent);
+    if (s === 'write') q.say(`I covered it! Write ${word} in your book.`, 'اكتبها في دفترك', silent);
+    if (s === 'check') q.say('Check your book. Did you get it right?', 'تحقق من دفترك', silent);
+    if (s === 'type') q.say(`Now type ${word}.`, 'اكتب الكلمة', silent);
+    if (s === 'photo') q.say('Take a photo of your spelling page.', 'صوّر صفحة التهجئة', silent);
+  }
+
+  /** The next step the tutor left on, or null when the word is finished. */
+  function after(s: Step): Step | null {
+    const k = flow.findIndex(([x]) => x === s);
+    return flow[k + 1]?.[0] ?? null;
+  }
+
+  function advance(s: Step) {
+    const n = after(s);
+    if (n) to(n);
+    else finishWord(selfOk.current);
   }
 
   useEffect(() => {
     q.markItem();
-    sayFor('look');
+    sayFor(flow[0]![0]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [i]);
 
@@ -177,15 +197,25 @@ export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (
     if (i + 1 < words.length) {
       setTimeout(() => {
         setI(i + 1);
-        setStep('look');
+        setStep(flow[0]![0]);
         setTyped('');
         setVerdict('');
         setTries(0);
         selfOk.current = true;
       }, 1300);
     } else {
-      setTimeout(() => onDone(results.current), 1300);
+      setTimeout(() => {
+        if (proof === 'end') to('photo');
+        else onDone(results.current);
+      }, 1300);
     }
+  }
+
+  /** When the tutor turned off "type it", the child's own check decides. */
+  function finishWord(ok: boolean) {
+    q.addStars(ok ? 2 : 1);
+    q.praise(`${word}!`);
+    nextWord({ word, ok });
   }
 
   function submit() {
@@ -212,14 +242,14 @@ export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (
         Word {i + 1} of {words.length}
       </div>
       <ol className="steps" aria-label="Steps">
-        {STEPS.map(([s, name]) => (
-          <li key={s} className={s === step ? 'on' : STEPS.findIndex((x) => x[0] === s) < STEPS.findIndex((x) => x[0] === step) ? 'past' : ''}>
+        {flow.map(([s, name]) => (
+          <li key={s} className={s === step ? 'on' : flow.findIndex((x) => x[0] === s) < flow.findIndex((x) => x[0] === step) || step === 'photo' ? 'past' : ''}>
             {name}
           </li>
         ))}
       </ol>
 
-      {step === 'write' ? (
+      {step === 'photo' ? null : step === 'write' ? (
         <div className="coverword" aria-label="The word is covered">
           <span>?</span>
         </div>
@@ -229,7 +259,7 @@ export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (
         <div className="bigword spellword faint">{word}</div>
       ) : null}
 
-      <div className="row">
+      <div className="row" hidden={step === 'photo'}>
         <button className="btn plain" onClick={() => q.speak(word)}>
           <Icon name="speaker" size={22} /> Hear it
         </button>
@@ -239,30 +269,36 @@ export function SpellingPractice({ words, onDone }: { words: string[]; onDone: (
       </div>
 
       {step === 'look' && (
-        <button className="btn lime big" onClick={() => to('say')}>
+        <button className="btn lime big" onClick={() => advance('look')}>
           I looked at it
         </button>
       )}
       {step === 'say' && (
-        <button className="btn lime big" onClick={() => to('write')}>
+        <button className="btn lime big" onClick={() => advance('say')}>
           I said it out loud
         </button>
       )}
-      {step === 'write' && (
-        <button className="btn lime big" onClick={() => to('check')}>
-          <Icon name="book" size={24} /> I wrote it in my book
-        </button>
+      {step === 'write' &&
+        (proof === 'each' ? (
+          <PhotoCapture label={`Spelling: ${word}`} prompt={`Write ${word} in your book`} onSaved={() => advance('write')} />
+        ) : (
+          <button className="btn lime big" onClick={() => advance('write')}>
+            <Icon name="book" size={24} /> I wrote it in my book
+          </button>
+        ))}
+      {step === 'photo' && (
+        <PhotoCapture label={`Spelling: ${words.join(', ')}`} prompt="Photo of your spelling page" onSaved={() => onDone(results.current)} />
       )}
       {step === 'check' && (
         <div className="row">
-          <button className="btn lime" onClick={() => to('type')}>
+          <button className="btn lime" onClick={() => advance('check')}>
             Yes, I got it
           </button>
           <button
             className="btn plain"
             onClick={() => {
               selfOk.current = false;
-              to('look');
+              to(flow[0]![0]);
             }}
           >
             Not yet, show me again
