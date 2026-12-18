@@ -299,6 +299,37 @@ export const store = {
     commit();
     return f;
   },
+  /** Everything another device needs to join this family (until a shared database exists). */
+  exportFamily(familyId: string): string | null {
+    const f = data.families.find((x) => x.id === familyId);
+    if (!f) return null;
+    const learners = data.learners.filter((l) => l.familyId === f.id).map(({ stars, ...l }) => l);
+    const ids = new Set(learners.map((l) => l.id));
+    const homework = data.homework.filter((h) => h.learnerIds.some((i) => ids.has(i)));
+    const json = JSON.stringify({ v: 1, family: f, learners, homework });
+    return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  },
+  /** Joins a family from an exported link. Keeps the same family id, code, children and homework ids. */
+  importFamily(token: string): Family | undefined {
+    try {
+      const b64 = token.replace(/-/g, '+').replace(/_/g, '/');
+      const o = JSON.parse(decodeURIComponent(escape(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)))));
+      if (o?.v !== 1 || !o.family?.id) return undefined;
+      const f: Family = o.family;
+      if (!data.families.some((x) => x.id === f.id)) data.families.push(f);
+      for (const l of o.learners as Learner[]) {
+        const old = data.learners.find((x) => x.id === l.id);
+        if (old) Object.assign(old, { ...l, stars: old.stars, prefs: old.prefs });
+        else data.learners.push({ ...l, stars: 0, prefs: l.prefs ?? {} });
+      }
+      for (const h of o.homework as Homework[]) if (!data.homework.some((x) => x.id === h.id)) data.homework.push(h);
+      data.deviceFamily = f.id;
+      commit();
+      return f;
+    } catch {
+      return undefined;
+    }
+  },
   linkDevice(code: string): Family | undefined {
     const f = data.families.find((x) => x.code === code.trim().toUpperCase());
     if (f) {

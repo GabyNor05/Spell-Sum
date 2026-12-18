@@ -97,6 +97,19 @@ export function App({ entry = 'learner', onExit }: { entry?: 'learner' | 'tutor'
   const help = learner && learner.help !== 'off' && learner.prefs.translations !== 0 ? learner.help : null;
 
   useEffect(() => {
+    const m = location.hash.match(/^#join=(.+)$/);
+    if (!m || entry === 'tutor') return;
+    const f = store.importFamily(m[1]!);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (f) {
+      setLearnerId(null);
+      setScreen(store.data.consented.includes(f.id) ? 'who' : 'consent');
+      toast(`Joined the ${f.name}`);
+    } else toast("That link didn't work. Ask your tutor to send it again.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
     requestPersistentStorage();
     const unlock = () => unlockSpeech();
     window.addEventListener('pointerdown', unlock, { once: true });

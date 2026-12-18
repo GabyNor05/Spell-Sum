@@ -157,6 +157,26 @@ export function TutorDashboard({ toast, onChangePin }: { toast: (m: string) => v
             <b>{f.name}</b>
             <span className="famcode">{f.code}</span>
             <span className="small">{d.learners.filter((l) => l.familyId === f.id).map((l) => l.name).join(', ') || 'No children yet'}</span>
+            <button
+              className="btn sm lime"
+              onClick={async () => {
+                const t = store.exportFamily(f.id);
+                if (!t) return;
+                const base = (import.meta.env.VITE_MOBILE_URL ? new URL(import.meta.env.VITE_MOBILE_URL as string, location.href).href : `${location.origin}${location.pathname.replace(/[^/]*$/, '')}app/`).replace(/#.*$/, '');
+                const url = `${base}#join=${t}`;
+                try {
+                  if (navigator.share) await navigator.share({ title: 'Spell & Sum', text: `Join ${f.name} on Spell & Sum`, url });
+                  else {
+                    await navigator.clipboard.writeText(url);
+                    toast('Join link copied. Send it on WhatsApp.');
+                  }
+                } catch {
+                  /* cancelled */
+                }
+              }}
+            >
+              Send join link
+            </button>
           </div>
         ))}
         <div className="row start">
